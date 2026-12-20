@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
@@ -15,6 +15,8 @@ import {
   type BreathingMinutes,
 } from '@/data/breathing';
 import { useCountdown } from '@/hooks/use-countdown';
+import { useHabits } from '@/context/habits';
+import { toDayKey } from '@/utils/date';
 import { gentleFinish } from '@/utils/haptics';
 
 /** Breathing reset: a guided cyclic-sighing session of 1 or 5 minutes. */
@@ -25,9 +27,20 @@ export function BreathingSession() {
   const { status, remainingMs, start, reset } = useCountdown(durationMs);
   const running = status === 'running';
 
+  const { markDone, isActive } = useHabits();
+  const handled = useRef(false);
+
+  // A finished reset counts as a win for the breathing habit, if it's one of theirs.
   useEffect(() => {
-    if (status === 'done') gentleFinish();
-  }, [status]);
+    if (status !== 'done') {
+      handled.current = false;
+      return;
+    }
+    if (handled.current) return;
+    handled.current = true;
+    gentleFinish();
+    if (isActive('breathing')) markDone(toDayKey(new Date()), 'breathing');
+  }, [status, isActive, markDone]);
 
   const { breath, phase } = breathAt(durationMs - remainingMs);
 

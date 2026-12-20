@@ -1,40 +1,96 @@
 /**
- * Placeholder habit data. Replace with real tracking once features are built.
+ * The habit library and placeholder history. Thryve only tracks good habits someone is
+ * building: there is no "bad habit", slip or relapse tracking anywhere.
  */
 
+import type { IconName } from '@/components/ui/icon';
 import type { Habit, HabitLog } from '@/types/habits';
 import { addDays, startOfDay, startOfWeek, toDayKey } from '@/utils/date';
 
-export const todaysHabits: Habit[] = [
+export const habitLibrary: Habit[] = [
   {
-    id: 'water',
-    title: 'Drink a glass of water',
-    detail: 'First thing after waking',
-    icon: { ios: 'drop', android: 'water_drop', web: 'water_drop' },
-  },
-  {
-    id: 'stretch',
-    title: 'Stretch for 5 minutes',
-    detail: 'Neck, shoulders, back',
-    icon: { ios: 'figure.cooldown', android: 'self_improvement', web: 'self_improvement' },
-  },
-  {
-    id: 'movement',
-    title: 'Movement',
-    detail: 'A brisk 10-minute walk or any workout',
+    id: 'walk',
+    title: 'Walk 10 minutes',
+    detail: 'A brisk walk or any workout',
     icon: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' },
     auto: 'movement',
+    win: ['walk', 'walks'],
   },
   {
-    id: 'read',
-    title: 'Read 10 pages',
-    detail: 'Something just for you',
-    icon: { ios: 'book', android: 'menu_book', web: 'menu_book' },
+    id: 'breathing',
+    title: '1-minute breathing reset',
+    detail: 'Two breaths in, one long breath out',
+    icon: { ios: 'wind', android: 'air', web: 'air' },
+    win: ['calm minute', 'calm minutes'],
+  },
+  {
+    id: 'bedtime',
+    title: 'Bedtime by my time',
+    detail: 'In bed by the time you chose',
+    icon: { ios: 'moon', android: 'bedtime', web: 'bedtime' },
+    win: ['night on time', 'nights on time'],
+  },
+  {
+    id: 'phone-down',
+    title: 'Phone down before bed',
+    detail: 'Out of reach for the night',
+    icon: { ios: 'iphone.slash', android: 'phonelink_erase', web: 'phonelink_erase' },
+    win: ['phone-down night', 'phone-down nights'],
+  },
+  {
+    id: 'outside',
+    title: 'Step outside',
+    detail: 'A few minutes of fresh air',
+    icon: { ios: 'sun.max', android: 'park', web: 'park' },
+    win: ['time outside', 'times outside'],
+  },
+  {
+    id: 'water',
+    title: 'Water',
+    detail: 'A glass when you wake up',
+    icon: { ios: 'drop', android: 'water_drop', web: 'water_drop' },
+    win: ['glass of water', 'glasses of water'],
+  },
+  {
+    id: 'friend',
+    title: 'Text a friend',
+    detail: 'A quick hello to someone you like',
+    icon: { ios: 'message', android: 'chat', web: 'chat' },
+    win: ['catch-up', 'catch-ups'],
+  },
+  {
+    id: 'caffeine',
+    title: 'Last caffeine by 2 PM',
+    detail: 'Coffee, tea or energy drinks before 2',
+    icon: { ios: 'cup.and.saucer', android: 'coffee', web: 'coffee' },
+    win: ['early-caffeine day', 'early-caffeine days'],
+  },
+  {
+    id: 'faith',
+    title: 'Faith passage',
+    detail: 'Optional: a short reading, if it’s part of your life',
+    icon: { ios: 'book', android: 'auto_stories', web: 'auto_stories' },
+    win: ['passage', 'passages'],
   },
 ];
 
+/** Habits someone starts with before choosing their own. */
+export const defaultHabitIds = ['walk', 'breathing', 'water', 'outside'];
+
+/** Simple outline icons offered when someone makes their own habit. */
+export const customHabitIcons: IconName[] = [
+  { ios: 'star', android: 'star', web: 'star' },
+  { ios: 'heart', android: 'favorite', web: 'favorite' },
+  { ios: 'leaf', android: 'eco', web: 'eco' },
+  { ios: 'book', android: 'menu_book', web: 'menu_book' },
+  { ios: 'pencil', android: 'edit', web: 'edit' },
+  { ios: 'lightbulb', android: 'lightbulb', web: 'lightbulb' },
+  { ios: 'camera.macro', android: 'spa', web: 'spa' },
+  { ios: 'figure.cooldown', android: 'self_improvement', web: 'self_improvement' },
+];
+
 /** Habits already ticked off today in the placeholder state. */
-export const initiallyCompleted = ['water', 'stretch'];
+export const initiallyCompleted = ['water', 'breathing'];
 
 /** Weekly consistency target: active days out of 7. */
 export const WEEKLY_TARGET = 5;
@@ -75,10 +131,18 @@ export function buildPlaceholderLog(habitIds: string[], today = new Date()): Hab
     }
   }
 
-  // Leave one missed day earlier this week so the gentle repair option has something to show.
+  // Leave the first two days of this week open so the gentle "Repair it" option shows.
   const monday = startOfWeek(end);
-  if (monday < end) delete log[toDayKey(monday)];
+  for (const date of [monday, addDays(monday, 1)]) {
+    if (date < end) delete log[toDayKey(date)];
+  }
 
   log[toDayKey(end)] = initiallyCompleted.filter((id) => habitIds.includes(id));
   return log;
+}
+
+/** How a number of wins reads, e.g. "4 walks" or "Journal ×2" for a custom habit. */
+export function describeWins(habit: Habit, count: number): string {
+  if (!habit.win) return `${habit.title} ×${count}`;
+  return `${count} ${count === 1 ? habit.win[0] : habit.win[1]}`;
 }

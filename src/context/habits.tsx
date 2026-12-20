@@ -2,7 +2,14 @@ import { createContext, useContext, useMemo, useState, type PropsWithChildren } 
 
 import { buildPlaceholderActivity, movementActivity } from '@/data/activity';
 import { buildPlaceholderCheckIns } from '@/data/check-ins';
-import { buildPlaceholderLog, REST_WEEKDAY, todaysHabits, WEEKLY_TARGET } from '@/data/habits';
+import {
+  buildPlaceholderLog,
+  defaultHabitIds,
+  habitLibrary,
+  REST_WEEKDAY,
+  WEEKLY_TARGET,
+} from '@/data/habits';
+import type { IconName } from '@/components/ui/icon';
 import type {
   Activity,
   ActivityLevel,
@@ -15,8 +22,15 @@ import type {
 import type { DayKey } from '@/utils/date';
 
 type HabitsState = {
-  /** The habits the user tracks every day. */
+  /** The good habits the user is building, in library order. */
   habits: Habit[];
+  /** Every habit they could pick: the library plus any they made themselves. */
+  library: Habit[];
+  isActive: (habitId: string) => boolean;
+  setHabitActive: (habitId: string, active: boolean) => void;
+  /** Replaces the whole set, e.g. after the onboarding quiz. */
+  setActiveHabits: (habitIds: string[]) => void;
+  addCustomHabit: (title: string, icon: IconName) => void;
   /** Every completed habit by day: ticked by hand or filled in from activity. */
   log: HabitLog;
   completedOn: (day: DayKey) => string[];
@@ -27,12 +41,16 @@ type HabitsState = {
   levelOn: (day: DayKey) => ActivityLevel;
   /** Ticks a habit by hand. Does nothing for a habit already filled in automatically. */
   toggleHabit: (day: DayKey, habitId: string) => void;
+  /** Marks a habit done (never undoes it), e.g. when a breathing reset finishes. */
+  markDone: (day: DayKey, habitId: string) => void;
+  /** Wins per habit from `from` to `to` (day keys, inclusive), active habits only. */
+  winsBetween: (from: DayKey, to: DayKey) => { habit: Habit; count: number }[];
 
   /** Active days the user aims for each week (out of 7). */
   weeklyTarget: number;
-  /** Planned rest day as a JS weekday (0 = Sunday). Never counts as missed. */
+  /** Planned rest day as a JS weekday (0 = Sunday). Never asks to be repaired. */
   restWeekday: number;
-  /** Missed days the user chose to repair; they count toward the week. */
+  /** Open days the user chose to repair; they count toward the week. */
   repaired: DayKey[];
   repairDay: (day: DayKey) => void;
 
@@ -55,12 +73,13 @@ export function levelFor(done: number, total: number): ActivityLevel {
  * Placeholder data held in memory only; nothing is saved yet.
  */
 export function HabitsProvider({ children }: PropsWithChildren) {
-  const [habits] = useState<Habit[]>(todaysHabits);
+  const [activeIds, setActiveIds] = useState<string[]>(defaultHabitIds);
+  const [customHabits, setCustomHabits] = useState<Habit[]>([]);
   const [initial] = useState(() => {
-    const placeholder = buildPlaceholderLog(todaysHabits.map((habit) => habit.id));
+    const placeholder = buildPlaceholderLog(defaultHabitIds);
     const activity = buildPlaceholderActivity(placeholder);
     // Automatic habits come from activity, so the hand-ticked log leaves them out.
-    const autoIds = todaysHabits.filter((habit) => habit.auto).map((habit) => habit.id);
+    const autoIds = habitLibrary.filter((habit) => habit.auto).map((habit) => habit.id);
     const manual: HabitLog = {};
     for (const [day, ids] of Object.entries(placeholder)) {
       manual[day] = ids.filter((id) => !autoIds.includes(id));
@@ -73,6 +92,8 @@ export function HabitsProvider({ children }: PropsWithChildren) {
   const [checkIns, setCheckIns] = useState<CheckIn[]>(() => buildPlaceholderCheckIns());
 
   const value = useMemo<HabitsState>(() => {
+    const library = [...habitLibrary, ...customHabits];
+    const habits = library.filter((habit) => activeIds.includes(habit.id));
     const autoDoneOn = (day: DayKey) => {
       const done: Record<string, Activity> = {};
       for (const habit of habits) {
@@ -93,6 +114,25 @@ export function HabitsProvider({ children }: PropsWithChildren) {
     }
     return {
       habits,
+      library,
+      isActive: (habitId) => activeIds.includes(habitId),
+      setHabitActive: (habitId, active) =>
+        setActiveIds((current) =>
+          active
+            ? current.includes(habitId)
+              ? current
+              : [...current, habitId]
+            : current.filter((id) => id !== habitId)
+        ),
+      setActiveHabits: setActiveIds,
+      addCustomHabit: (title, icon) => {
+        const id = `custom-${Date.now()}`;
+        setCustomHabits((current) => [
+          ...current,
+          { id, title, detail: 'Your own habit', icon, custom: true },
+        ]);
+        setActiveIds((current) => [...current, id]);
+      },
       log,
       completedOn,
       autoDoneOn,
@@ -108,6 +148,22 @@ export function HabitsProvider({ children }: PropsWithChildren) {
           return { ...current, [day]: next };
         });
       },
+      markDone: (day, habitId) => {
+        if (autoDoneOn(day)[habitId]) return;
+        setManualLog((current) => {
+          const done = current[day] ?? [];
+          return done.includes(habitId) ? current : { ...current, [day]: [...done, habitId] };
+        });
+      },
+      winsBetween: (from, to) =>
+        habits
+          .map((habit) => ({
+            habit,
+            count: Object.entries(log).filter(
+              ([day, done]) => day >= from && day <= to && done.includes(habit.id)
+            ).length,
+          }))
+          .filter((entry) => entry.count > 0),
       weeklyTarget: WEEKLY_TARGET,
       restWeekday: REST_WEEKDAY,
       repaired,
@@ -129,7 +185,7 @@ export function HabitsProvider({ children }: PropsWithChildren) {
         ]);
       },
     };
-  }, [habits, manualLog, activity, repaired, checkIns]);
+  }, [activeIds, customHabits, manualLog, activity, repaired, checkIns]);
 
   return <HabitsContext.Provider value={value}>{children}</HabitsContext.Provider>;
 }

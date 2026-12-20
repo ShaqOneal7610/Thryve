@@ -41,14 +41,14 @@ function noise(seed: number): number {
 }
 
 /**
- * Builds placeholder activity for every day the placeholder log marked as "movement",
+ * Builds placeholder activity for every day the placeholder log marked as "walk",
  * plus some short strolls that don't count. Today has an 18-minute brisk walk outside.
  */
 export function buildPlaceholderActivity(log: HabitLog, today = new Date()): ActivityLog {
   const activity: ActivityLog = {};
   for (const [day, ids] of Object.entries(log) as [DayKey, string[]][]) {
     const n = noise(Number(day.replaceAll('-', '')));
-    if (ids.includes('movement')) {
+    if (ids.includes('walk')) {
       activity[day] =
         n < 0.25
           ? [{ kind: 'workout', minutes: 20 + Math.round(n * 80), name: 'Cycling' }]

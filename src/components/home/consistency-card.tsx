@@ -10,7 +10,7 @@ import { useHabits } from '@/context/habits';
 import { useTheme } from '@/hooks/use-theme';
 import { addDays, startOfDay, startOfWeek, toDayKey } from '@/utils/date';
 
-type DayState = 'done' | 'repaired' | 'rest' | 'missed' | 'today' | 'upcoming';
+type DayState = 'done' | 'repaired' | 'rest' | 'open' | 'today' | 'upcoming';
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -19,14 +19,15 @@ const STATE_LABELS: Record<DayState, string> = {
   done: 'done',
   repaired: 'repaired',
   rest: 'rest day',
-  missed: 'missed',
+  open: 'open, can still count',
   today: 'today, not done yet',
   upcoming: 'upcoming',
 };
 
 /**
  * Habit consistency as a weekly target (e.g. 5 of 7 days) with one planned rest day.
- * A missed day is never a reset or a warning: it gets a gentle "Repair it" option.
+ * An open day is never a reset or a warning, and never called "missed": it gets a gentle
+ * "Repair it" option. Wording counts what was done, never what wasn't.
  */
 export function ConsistencyCard() {
   const theme = useTheme();
@@ -44,24 +45,25 @@ export function ConsistencyCard() {
     else if (date.getDay() === restWeekday) state = 'rest';
     else if (key === todayKey) state = 'today';
     else if (date > today) state = 'upcoming';
-    else state = 'missed';
+    else state = 'open';
     return { date, key, state };
   });
 
   const count = days.filter((day) => day.state === 'done' || day.state === 'repaired').length;
-  const missed = days.filter((day) => day.state === 'missed').at(-1);
+  const open = days.filter((day) => day.state === 'open').at(-1);
   const justRepaired = days.filter((day) => day.state === 'repaired').at(-1);
   const remaining = Math.max(0, weeklyTarget - count);
 
+  const nice = count > 0 ? `Nice, that's ${count} this week.` : 'A fresh week. Any small step counts.';
   let message: string;
-  if (missed) {
-    message = `${WEEKDAY_NAMES[missed.date.getDay()]} slipped by. That's okay.`;
-  } else if (remaining === 0) {
+  if (remaining === 0) {
     message = 'Weekly target reached. Lovely and steady.';
+  } else if (open) {
+    message = `${nice} Want ${WEEKDAY_NAMES[open.date.getDay()]} to count too?`;
   } else if (justRepaired) {
-    message = `${WEEKDAY_NAMES[justRepaired.date.getDay()]} is repaired and counts this week.`;
+    message = `${WEEKDAY_NAMES[justRepaired.date.getDay()]} counts now. ${nice}`;
   } else {
-    message = `${remaining} more ${remaining === 1 ? 'day' : 'days'} to reach your target.`;
+    message = nice;
   }
 
   return (
@@ -97,9 +99,9 @@ export function ConsistencyCard() {
         <ThemedText type="subhead" themeColor="textSecondary" style={styles.message}>
           {message}
         </ThemedText>
-        {missed ? (
+        {open && remaining > 0 ? (
           <View style={[styles.repair, { backgroundColor: theme.accentSoft }]}>
-            <Button label="Repair it" variant="plain" onPress={() => repairDay(missed.key)} />
+            <Button label="Repair it" variant="plain" onPress={() => repairDay(open.key)} />
           </View>
         ) : null}
       </Animated.View>
@@ -131,10 +133,8 @@ function DayDot({ state }: { state: DayState }) {
           <Icon name={{ ios: 'moon', android: 'bedtime', web: 'bedtime' }} size={15} color="textSecondary" />
         </View>
       );
-    case 'missed':
-      return (
-        <View style={[styles.dot, styles.dashed, { borderColor: theme.textTertiary }]} />
-      );
+    case 'open':
+      return <View style={[styles.dot, { backgroundColor: theme.surfaceMuted }]} />;
     case 'today':
       return <View style={[styles.dot, styles.ring, { borderColor: theme.accentText }]} />;
     case 'upcoming':
@@ -169,10 +169,6 @@ const styles = StyleSheet.create({
   },
   ring: {
     borderWidth: 1.5,
-  },
-  dashed: {
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
   },
   footer: {
     flexDirection: 'row',

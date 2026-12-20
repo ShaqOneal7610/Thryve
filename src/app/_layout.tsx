@@ -46,6 +46,15 @@ function ThemedRoot() {
           }}
         />
         <Stack.Screen
+          name="habits"
+          options={{
+            presentation: 'formSheet',
+            sheetAllowedDetents: [0.9],
+            sheetGrabberVisible: true,
+            sheetCornerRadius: Radius.lg,
+          }}
+        />
+        <Stack.Screen
           name="day/[date]"
           options={{
             presentation: 'formSheet',

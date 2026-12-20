@@ -14,6 +14,7 @@ import { GroupedList } from '@/components/ui/list-row';
 import { Radius, Spacing } from '@/constants/theme';
 import { activitySource, describeActivity } from '@/data/activity';
 import { useTheme } from '@/hooks/use-theme';
+import { softTap } from '@/utils/haptics';
 import type { Activity, Habit } from '@/types/habits';
 
 type HabitListProps = {
@@ -22,26 +23,45 @@ type HabitListProps = {
   /** Habits filled in automatically, with the activity that filled them. */
   autoDone?: Record<string, Activity>;
   onToggle: (id: string) => void;
+  /** Shows a quiet "Add a habit" row at the end when set. */
+  onAdd?: () => void;
 };
 
 /**
  * Today's habits as an inset grouped list. Tapping a row ticks the habit off; habits
  * filled in from activity show where the tick came from instead.
  */
-export function HabitList({ habits, completed, autoDone = {}, onToggle }: HabitListProps) {
-  return (
-    <GroupedList>
-      {habits.map((habit) => (
-        <HabitRow
-          key={habit.id}
-          habit={habit}
-          done={completed.includes(habit.id)}
-          source={autoDone[habit.id]}
-          onToggle={() => onToggle(habit.id)}
+export function HabitList({ habits, completed, autoDone = {}, onToggle, onAdd }: HabitListProps) {
+  const theme = useTheme();
+  const rows = habits.map((habit) => (
+    <HabitRow
+      key={habit.id}
+      habit={habit}
+      done={completed.includes(habit.id)}
+      source={autoDone[habit.id]}
+      onToggle={() => onToggle(habit.id)}
+    />
+  ));
+  if (onAdd) {
+    rows.push(
+      <Pressable
+        key="add"
+        accessibilityRole="button"
+        onPress={onAdd}
+        style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.surfaceMuted }]}>
+        <Icon name={{ ios: 'plus.circle', android: 'add_circle', web: 'add_circle' }} size={22} />
+        <ThemedText type="callout" themeColor="accentText" style={styles.text}>
+          {habits.length ? 'Add a habit' : 'Choose a habit to start'}
+        </ThemedText>
+        <Icon
+          name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
+          size={16}
+          color="textTertiary"
         />
-      ))}
-    </GroupedList>
-  );
+      </Pressable>
+    );
+  }
+  return <GroupedList>{rows}</GroupedList>;
 }
 
 type HabitRowProps = {
@@ -82,6 +102,7 @@ function HabitRow({ habit, done, source, onToggle }: HabitRowProps) {
             withSpring(1, { damping: 14, stiffness: 180 })
           )
         );
+        if (!done) softTap();
         onToggle();
       }}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.surfaceMuted }]}>

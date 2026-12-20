@@ -8,6 +8,10 @@ export type Habit = {
   icon: IconName;
   /** Filled in automatically from activity data instead of being ticked by hand. */
   auto?: 'movement';
+  /** How one win reads in the weekly count, e.g. ['walk', 'walks']. Custom habits leave it out. */
+  win?: readonly [one: string, many: string];
+  /** Made by the user rather than picked from the library. */
+  custom?: boolean;
 };
 
 /** One piece of placeholder activity data (later: from the phone's step and workout data). */
