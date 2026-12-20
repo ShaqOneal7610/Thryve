@@ -17,6 +17,7 @@ import { useHabits } from '@/context/habits';
 import { HISTORY_DAYS } from '@/data/habits';
 import { useTheme } from '@/hooks/use-theme';
 import { readableOn } from '@/utils/color';
+import { WeekLookBack } from '@/components/home/week-look-back';
 import { addDays, formatLongDate, startOfDay, startOfWeek, toDayKey } from '@/utils/date';
 
 type Range = 'week' | 'month' | 'year';
@@ -60,6 +61,7 @@ export function HabitCalendar() {
         </View>
         <Footer range={range} today={today} />
       </Card>
+      {range === 'week' ? <WeekLookBack today={today} /> : null}
     </View>
   );
 }
