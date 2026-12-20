@@ -1,45 +1,33 @@
-import { StyleSheet, View } from 'react-native';
+import { useState } from 'react';
 
-import { ActivityGraph } from '@/components/dashboard/activity-graph';
-import { DashboardHeader } from '@/components/dashboard/dashboard-header';
-import { Greeting } from '@/components/dashboard/greeting';
-import { RecommendationCard } from '@/components/dashboard/recommendation-card';
-import { ScoreCard } from '@/components/dashboard/score-card';
+import { BearGreeting } from '@/components/home/bear-greeting';
+import { HabitGrid } from '@/components/home/habit-grid';
+import { HabitList } from '@/components/home/habit-list';
 import { Screen } from '@/components/ui/screen';
 import { Section } from '@/components/ui/section';
-import { Spacing } from '@/constants/theme';
-import {
-  activityLevels,
-  dailyRecommendations,
-  dashboardTagline,
-  userInitial,
-  weeklyScore,
-} from '@/data/dashboard';
+import { initiallyCompleted, todaysHabits } from '@/data/habits';
+import { formatLongDate, getGreeting } from '@/utils/date';
 
 export default function HomeScreen() {
-  return (
-    <Screen>
-      <DashboardHeader initial={userInitial} />
-      <Greeting message={dashboardTagline} />
-      <ScoreCard score={weeklyScore} />
+  const [completed, setCompleted] = useState<string[]>(initiallyCompleted);
+  const now = new Date();
 
-      <Section title="Your activity" trailing="THIS YEAR">
-        <ActivityGraph levels={activityLevels} subtitle="YOUR WELLNESS CONSISTENCY" />
+  const toggle = (id: string) =>
+    setCompleted((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
+    );
+
+  return (
+    <Screen title={getGreeting(now)} subtitle={formatLongDate(now)}>
+      <BearGreeting done={completed.length} total={todaysHabits.length} />
+
+      <Section title="Today">
+        <HabitList habits={todaysHabits} completed={completed} onToggle={toggle} />
       </Section>
 
-      <Section title="Daily recommendations">
-        <View style={styles.list}>
-          {dailyRecommendations.map((recommendation) => (
-            <RecommendationCard key={recommendation.id} recommendation={recommendation} />
-          ))}
-        </View>
+      <Section title="Your rhythm">
+        <HabitGrid />
       </Section>
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  list: {
-    gap: Spacing.md,
-  },
-});

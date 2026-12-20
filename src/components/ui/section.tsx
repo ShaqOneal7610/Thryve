@@ -2,28 +2,21 @@ import { type PropsWithChildren } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Layout, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 
 type SectionProps = PropsWithChildren<{
   title: string;
-  /** Optional spaced-caps label aligned to the right of the title. */
-  trailing?: string;
+  /** The first section on a screen sits directly under the screen title. */
+  first?: boolean;
 }>;
 
 /** A titled block of content with consistent spacing between sections. */
-export function Section({ title, trailing, children }: SectionProps) {
+export function Section({ title, first, children }: SectionProps) {
   return (
-    <View style={styles.section}>
-      <View style={styles.header}>
-        <ThemedText type="heading" accessibilityRole="header">
-          {title}
-        </ThemedText>
-        {trailing ? (
-          <ThemedText type="eyebrow" themeColor="accent">
-            {trailing}
-          </ThemedText>
-        ) : null}
-      </View>
+    <View style={!first && styles.section}>
+      <ThemedText type="title" accessibilityRole="header" style={styles.title}>
+        {title}
+      </ThemedText>
       {children}
     </View>
   );
@@ -31,12 +24,9 @@ export function Section({ title, trailing, children }: SectionProps) {
 
 const styles = StyleSheet.create({
   section: {
-    marginTop: Layout.sectionGap,
+    marginTop: Spacing.xxxl,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: Spacing.lg,
+  title: {
+    marginBottom: Spacing.md,
   },
 });

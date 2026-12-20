@@ -1,24 +1,35 @@
 import { Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useMemo } from 'react';
 
 import { SplashOverlay } from '@/components/splash-overlay';
-import { Colors, NavigationTheme } from '@/constants/theme';
+import { getNavigationTheme } from '@/constants/theme';
+import { PreferencesProvider } from '@/context/preferences';
+import { useTheme } from '@/hooks/use-theme';
 
 SplashScreen.preventAutoHideAsync();
 
-/**
- * Root navigator. The tab bar lives in the `(tabs)` group; future full-screen flows
- * (onboarding, product scanning) can be added here as sibling routes.
- */
 export default function RootLayout() {
   return (
-    <ThemeProvider value={NavigationTheme}>
-      <StatusBar style="light" />
+    <PreferencesProvider>
+      <ThemedRoot />
+    </PreferencesProvider>
+  );
+}
+
+/** Root navigator, themed from the user's chosen palette. Tabs live in the `(tabs)` group. */
+function ThemedRoot() {
+  const theme = useTheme();
+  const navigationTheme = useMemo(() => getNavigationTheme(theme), [theme]);
+
+  return (
+    <ThemeProvider value={navigationTheme}>
+      <StatusBar style={theme.isDark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: Colors.background },
+          contentStyle: { backgroundColor: theme.background },
         }}
       />
       <SplashOverlay />

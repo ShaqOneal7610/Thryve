@@ -4,28 +4,32 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Icon, type IconName } from '@/components/ui/icon';
-import { Colors, Layout, Spacing } from '@/constants/theme';
+import { Layout, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 /**
- * Web tab bar. Browsers have no system tab bar, so this renders a custom bottom bar
- * matching the native tabs (same routes, labels and icons).
+ * Web tab bar. Browsers have no system tab bar, so this renders a bottom bar with the
+ * same routes, labels and icons as the native tabs.
  */
 export default function AppTabs() {
+  const theme = useTheme();
+
   return (
-    <Tabs style={styles.root}>
+    <Tabs style={[styles.root, { backgroundColor: theme.background }]}>
       <TabSlot style={styles.slot} />
-      <TabList style={styles.tabList}>
+      <TabList
+        style={[styles.tabList, { backgroundColor: theme.background, borderTopColor: theme.separator }]}>
         <TabTrigger name="index" href="/" asChild>
           <TabButton icon={{ web: 'home' }}>Home</TabButton>
         </TabTrigger>
-        <TabTrigger name="discover" href="/discover" asChild>
-          <TabButton icon={{ web: 'explore' }}>Discover</TabButton>
+        <TabTrigger name="meditate" href="/meditate" asChild>
+          <TabButton icon={{ web: 'self_improvement' }}>Meditate</TabButton>
         </TabTrigger>
-        <TabTrigger name="tracker" href="/tracker" asChild>
-          <TabButton icon={{ web: 'grid_view' }}>Tracker</TabButton>
+        <TabTrigger name="bedtime" href="/bedtime" asChild>
+          <TabButton icon={{ web: 'bedtime' }}>Bedtime</TabButton>
         </TabTrigger>
-        <TabTrigger name="profile" href="/profile" asChild>
-          <TabButton icon={{ web: 'person' }}>Profile</TabButton>
+        <TabTrigger name="settings" href="/settings" asChild>
+          <TabButton icon={{ web: 'settings' }}>Settings</TabButton>
         </TabTrigger>
       </TabList>
     </Tabs>
@@ -39,7 +43,7 @@ type TabButtonProps = Omit<TabTriggerSlotProps, 'ref' | 'children'> &
   };
 
 function TabButton({ children, icon, isFocused, ...props }: TabButtonProps) {
-  const color = isFocused ? 'accent' : 'textMuted';
+  const color = isFocused ? 'accentText' : 'textTertiary';
 
   return (
     <Pressable
@@ -48,11 +52,8 @@ function TabButton({ children, icon, isFocused, ...props }: TabButtonProps) {
       accessibilityState={{ selected: isFocused }}
       style={({ pressed }) => [styles.tabButton, pressed && styles.pressed]}>
       <View style={styles.tabContent}>
-        <Icon name={icon} size={18} color={color} />
-        <ThemedText
-          type="footnote"
-          themeColor={color}
-          style={isFocused ? styles.labelActive : undefined}>
+        <Icon name={icon} size={22} color={color} />
+        <ThemedText type="caption" themeColor={color}>
           {children}
         </ThemedText>
       </View>
@@ -63,33 +64,26 @@ function TabButton({ children, icon, isFocused, ...props }: TabButtonProps) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: Colors.background,
   },
   slot: {
     flex: 1,
   },
   tabList: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'space-around',
     width: '100%',
     maxWidth: Layout.maxContentWidth,
     alignSelf: 'center',
-    paddingHorizontal: Layout.screenPadding,
-    paddingVertical: Spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: Colors.divider,
-    backgroundColor: Colors.background,
+    paddingVertical: Spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   tabButton: {
     paddingVertical: Spacing.xs,
-    paddingHorizontal: Spacing.sm,
+    paddingHorizontal: Spacing.md,
   },
   tabContent: {
     alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  labelActive: {
-    fontWeight: '700',
+    gap: Spacing.xxs,
   },
   pressed: {
     opacity: 0.7,

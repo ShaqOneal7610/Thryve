@@ -8,11 +8,11 @@ export type IconName = SymbolViewProps['name'];
 
 type IconProps = Omit<SymbolViewProps, 'name' | 'tintColor'> & {
   name: IconName;
-  /** Palette color for the icon. Defaults to `accent`. */
+  /** Palette color for the icon. Defaults to `accentText`. */
   color?: ThemeColor;
 };
 
-export function Icon({ name, color = 'accent', size = 22, ...rest }: IconProps) {
+export function Icon({ name, color = 'accentText', size = 22, ...rest }: IconProps) {
   const theme = useTheme();
 
   return <SymbolView name={name} tintColor={theme[color]} size={size} {...rest} />;

@@ -1,95 +1,150 @@
 /**
- * Thryve design system.
+ * Thryve design system — the single source of truth for colors, type, spacing and radii.
  *
- * The app is dark-only for now: near-black surfaces with emerald / forest green accents.
- * Every screen and component should pull colors, type, spacing and radii from here
- * instead of hard-coding values.
+ * Three themes: cozy (light), dark and warm. Components read the active palette through
+ * `useTheme()` and must never hard-code colors.
  */
 
 import '@/global.css';
 
-import { DarkTheme, type Theme } from 'expo-router';
+import { DarkTheme, DefaultTheme, type Theme } from 'expo-router';
 import { Platform, type TextStyle } from 'react-native';
 
-export const Colors = {
-  /** App background — nearly black with a green undertone. */
-  background: '#090D0B',
-  /** Raised surfaces such as cards. */
-  surface: '#111A14',
-  /** Card outlines. */
-  border: '#203B29',
-  /** Hairline dividers (e.g. the tab bar edge). */
-  divider: '#203027',
-  /** Unfilled part of progress bars. */
-  track: '#26342B',
+export type ThemeName = 'cozy' | 'dark' | 'warm';
 
-  text: '#F0F5F1',
-  textSecondary: '#84928A',
-  textMuted: '#718078',
-  textLabel: '#91A397',
+export type Palette = {
+  /** Whether the theme is dark (drives status bar and native chrome). */
+  isDark: boolean;
+  /** Screen background. */
+  background: string;
+  /** Cards and grouped lists. */
+  surface: string;
+  /** Quiet fills: segmented control track, empty ring dots, swatch wells. */
+  surfaceMuted: string;
+  /** Hairlines between list rows. */
+  separator: string;
+  /** Card outline (transparent in light themes, where shadows do the work). */
+  cardBorder: string;
+  /** Soft card shadow, as a CSS box-shadow string. */
+  shadow: string;
 
-  /** Primary emerald accent. */
-  accent: '#48D17B',
-  /** Deep forest green used for tinted fills (avatar, selected states). */
-  accentMuted: '#173D29',
+  text: string;
+  textSecondary: string;
+  textTertiary: string;
+
+  /** Primary accent for fills: buttons, checks, grid, ring. */
+  accent: string;
+  /** Accent for text and icons on the background — darker where needed for contrast. */
+  accentText: string;
+  /** Tinted background behind accent content (bear halo, selected tab pill). */
+  accentSoft: string;
+  /** Text / icons placed on an accent fill. */
+  onAccent: string;
+
+  /** Bear cheek blush. */
+  blush: string;
+  /** Habit grid intensity, from no activity (0) to most (4). */
+  habitLevels: readonly [string, string, string, string, string];
+};
+
+export type ThemeColor = {
+  [K in keyof Palette]: Palette[K] extends string ? K : never;
+}[keyof Palette];
+
+export const Themes: Record<ThemeName, Palette> = {
+  cozy: {
+    isDark: false,
+    background: '#F6F5F1',
+    surface: '#FFFFFF',
+    surfaceMuted: '#ECEBE5',
+    separator: '#E6E4DD',
+    cardBorder: 'transparent',
+    shadow: '0px 6px 20px rgba(31, 36, 33, 0.07)',
+    text: '#1F2421',
+    textSecondary: '#5E6661',
+    textTertiary: '#8D938E',
+    accent: '#367F5B',
+    accentText: '#367F5B',
+    accentSoft: '#DDEEE3',
+    onAccent: '#FFFFFF',
+    blush: '#F2B5AC',
+    habitLevels: ['#E9E8E1', '#CBE6D4', '#96CFAB', '#5AAA7E', '#367F5B'],
+  },
+  dark: {
+    isDark: true,
+    background: '#14171C',
+    surface: '#1D2128',
+    surfaceMuted: '#2A2F38',
+    separator: '#2C313A',
+    cardBorder: '#262B33',
+    shadow: '0px 8px 24px rgba(0, 0, 0, 0.35)',
+    text: '#ECEFF3',
+    textSecondary: '#A6ADB8',
+    textTertiary: '#737B87',
+    accent: '#7FD1A8',
+    accentText: '#7FD1A8',
+    accentSoft: '#22382F',
+    onAccent: '#0F241A',
+    blush: '#C48C88',
+    habitLevels: ['#262B33', '#24443A', '#2F6B52', '#4F9E78', '#7FD1A8'],
+  },
+  warm: {
+    isDark: false,
+    background: '#FBF1E8',
+    surface: '#FFF9F4',
+    surfaceMuted: '#F2E3D5',
+    separator: '#EEDDCD',
+    cardBorder: 'transparent',
+    shadow: '0px 6px 20px rgba(92, 56, 30, 0.08)',
+    text: '#3B2A20',
+    textSecondary: '#7A6152',
+    textTertiary: '#A68E7E',
+    accent: '#D4913A',
+    accentText: '#9E5F16',
+    accentSoft: '#F7E2C6',
+    onAccent: '#3B2A20',
+    blush: '#EFA48D',
+    habitLevels: ['#F1E3D5', '#F4D4A8', '#E8B46E', '#D4913A', '#A86A22'],
+  },
+};
+
+export const ThemeOptions: { name: ThemeName; label: string; description: string }[] = [
+  { name: 'cozy', label: 'Cozy light', description: 'Soft daylight with sage green' },
+  { name: 'dark', label: 'Dark', description: 'Quiet night tones, easy on the eyes' },
+  { name: 'warm', label: 'Warm', description: 'Linen and honey, like lamplight' },
+];
+
+/** Bear mascot fur colors. These are illustration colors, shared by every theme. */
+export const BearColors = {
+  honey: { label: 'Honey', fur: '#C68B59', muzzle: '#F0DCC4', innerEar: '#E2AC82' },
+  cocoa: { label: 'Cocoa', fur: '#7E573D', muzzle: '#DCC2A8', innerEar: '#A97C5C' },
+  cinnamon: { label: 'Cinnamon', fur: '#B0683C', muzzle: '#F3D6BD', innerEar: '#D9926A' },
+  snow: { label: 'Snow', fur: '#EEE8DF', muzzle: '#FFFFFF', innerEar: '#EBCFC6' },
 } as const;
 
-export type ThemeColor = keyof typeof Colors;
+export type BearColorName = keyof typeof BearColors;
 
-/** Contribution-graph intensity scale, from no activity (0) to most activity (4). */
-export const ActivityColors = ['#171D19', '#173D29', '#176B3A', '#239D50', '#43D477'] as const;
-
-export type ActivityLevel = 0 | 1 | 2 | 3 | 4;
+/** Bear facial features (eyes, nose) — near-black brown that reads on every fur color. */
+export const BearFeatureColor = '#2B211B';
 
 export const Fonts = Platform.select({
-  ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
-    serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: 'ui-monospace',
-  },
-  default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
-  },
-  web: {
-    sans: 'var(--font-display)',
-    serif: 'var(--font-serif)',
-    rounded: 'var(--font-rounded)',
-    mono: 'var(--font-mono)',
-  },
+  ios: { sans: 'system-ui', rounded: 'ui-rounded', mono: 'ui-monospace' },
+  default: { sans: 'normal', rounded: 'normal', mono: 'monospace' },
+  web: { sans: 'var(--font-display)', rounded: 'var(--font-rounded)', mono: 'var(--font-mono)' },
 });
 
-/** Type scale. Use through `<ThemedText type="…">`. */
+/** Type scale, modeled on Apple's text styles. Always the system font. */
 export const Typography = {
-  /** The THRYVE wordmark. */
-  wordmark: { fontSize: 23, fontWeight: '900', letterSpacing: 3 },
-  /** Tiny spaced caps under the wordmark. */
-  tagline: { fontSize: 9, letterSpacing: 2 },
-  /** Spaced caps labels: dates, card labels, section links. */
-  eyebrow: { fontSize: 10, letterSpacing: 1.5 },
-  /** Screen-level headline ("Good evening."). */
-  display: { fontSize: 32, fontWeight: '700' },
-  /** Large numeric value (scores). */
-  metric: { fontSize: 43, fontWeight: '800' },
-  /** Unit that trails a metric ("/ 100"). */
-  metricUnit: { fontSize: 17, fontWeight: '400' },
-  /** Section titles. */
-  heading: { fontSize: 19, fontWeight: '700' },
-  /** Intro / supporting copy. */
-  body: { fontSize: 15 },
-  /** Emphasised list-item titles. */
-  bodyStrong: { fontSize: 14, fontWeight: '600' },
-  caption: { fontSize: 12 },
-  footnote: { fontSize: 11 },
-  /** Smallest text, e.g. graph legends. */
-  micro: { fontSize: 10 },
+  largeTitle: { fontSize: 34, lineHeight: 41, fontWeight: '700' },
+  title: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
+  headline: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
+  body: { fontSize: 17, lineHeight: 22, fontWeight: '400' },
+  callout: { fontSize: 16, lineHeight: 21, fontWeight: '400' },
+  subhead: { fontSize: 15, lineHeight: 20, fontWeight: '400' },
+  footnote: { fontSize: 13, lineHeight: 18, fontWeight: '400' },
+  caption: { fontSize: 12, lineHeight: 16, fontWeight: '400' },
+  /** Countdown digits. */
+  timer: { fontSize: 56, lineHeight: 64, fontWeight: '300', fontVariant: ['tabular-nums'] },
 } as const satisfies Record<string, TextStyle>;
 
 export type TypographyVariant = keyof typeof Typography;
@@ -103,38 +158,39 @@ export const Spacing = {
   xl: 20,
   xxl: 24,
   xxxl: 32,
-  huge: 40,
+  huge: 44,
 } as const;
 
 export const Radius = {
-  xs: 2,
-  sm: 3,
-  md: 8,
-  /** Standard card radius. */
-  lg: 16,
+  sm: 8,
+  /** Controls and small tiles. */
+  md: 14,
+  /** Cards and grouped lists. */
+  lg: 22,
   full: 999,
 } as const;
 
 export const Layout = {
   /** Horizontal padding for every screen. */
-  screenPadding: 22,
-  /** Vertical gap between dashboard sections. */
-  sectionGap: 30,
+  screenPadding: 20,
   /** Content width cap for large screens / web. */
-  maxContentWidth: 640,
+  maxContentWidth: 560,
 } as const;
 
-/** React Navigation theme so native chrome (tab bar, stack backgrounds) matches Thryve. */
-export const NavigationTheme: Theme = {
-  ...DarkTheme,
-  dark: true,
-  colors: {
-    ...DarkTheme.colors,
-    primary: Colors.accent,
-    background: Colors.background,
-    card: Colors.background,
-    text: Colors.text,
-    border: Colors.divider,
-    notification: Colors.accent,
-  },
-};
+/** React Navigation theme so native chrome matches the active palette. */
+export function getNavigationTheme(palette: Palette): Theme {
+  const base = palette.isDark ? DarkTheme : DefaultTheme;
+  return {
+    ...base,
+    dark: palette.isDark,
+    colors: {
+      ...base.colors,
+      primary: palette.accent,
+      background: palette.background,
+      card: palette.background,
+      text: palette.text,
+      border: palette.separator,
+      notification: palette.accent,
+    },
+  };
+}

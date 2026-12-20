@@ -1,12 +1,6 @@
-import { Colors } from '@/constants/theme';
+import { usePreferences } from '@/context/preferences';
 
-/**
- * Returns the active color palette.
- *
- * Thryve is dark-only for now, so this always returns the single palette. Components
- * should still read colors through this hook so a light theme can be added later
- * without touching every call site.
- */
+/** Returns the active color palette (cozy, dark or warm). */
 export function useTheme() {
-  return Colors;
+  return usePreferences().colors;
 }

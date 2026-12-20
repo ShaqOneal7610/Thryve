@@ -5,10 +5,12 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
-import { Colors, Radius, Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 /** A titled row that expands to reveal its children (e.g. FAQs, settings details). */
 export function Collapsible({ children, title }: PropsWithChildren & { title: string }) {
+  const theme = useTheme();
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -18,16 +20,15 @@ export function Collapsible({ children, title }: PropsWithChildren & { title: st
         accessibilityState={{ expanded: isOpen }}
         style={({ pressed }) => [styles.heading, pressed && styles.pressed]}
         onPress={() => setIsOpen((value) => !value)}>
-        <View style={styles.button}>
+        <View style={[styles.button, { backgroundColor: theme.accentSoft }]}>
           <Icon
             name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
             size={14}
-            weight="bold"
             style={{ transform: [{ rotate: isOpen ? '90deg' : '0deg' }] }}
           />
         </View>
 
-        <ThemedText type="bodyStrong">{title}</ThemedText>
+        <ThemedText type="headline">{title}</ThemedText>
       </Pressable>
       {isOpen && (
         <Animated.View entering={FadeIn.duration(200)}>
@@ -51,7 +52,6 @@ const styles = StyleSheet.create({
     width: Spacing.xxl,
     height: Spacing.xxl,
     borderRadius: Radius.full,
-    backgroundColor: Colors.accentMuted,
     justifyContent: 'center',
     alignItems: 'center',
   },

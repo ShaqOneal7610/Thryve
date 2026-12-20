@@ -4,33 +4,30 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { ThemedText } from '@/components/themed-text';
-import { Colors } from '@/constants/theme';
+import { Bear } from '@/components/bear/bear';
+import { useTheme } from '@/hooks/use-theme';
 
-const DURATION = 600;
+const DURATION = 700;
 
 const fadeOut = new Keyframe({
   0: { opacity: 1 },
-  20: { opacity: 1 },
-  70: { opacity: 0, easing: Easing.out(Easing.quad) },
-  100: { opacity: 0 },
+  25: { opacity: 1 },
+  100: { opacity: 0, easing: Easing.out(Easing.quad) },
 });
 
 /**
  * Bridges the native splash screen into the app: once the JS tree has laid out, the
- * native splash is hidden and this overlay fades out the THRYVE wordmark.
+ * native splash is hidden and the bear gently fades away.
  */
 export function SplashOverlay() {
+  const theme = useTheme();
   const [animate, setAnimate] = useState(false);
   const [visible, setVisible] = useState(true);
 
   if (!visible) return null;
 
-  const wordmark = (
-    <ThemedText type="wordmark" themeColor="accent">
-      THRYVE
-    </ThemedText>
-  );
+  const content = <Bear size={96} breathe={false} />;
+  const overlayStyle = [styles.overlay, { backgroundColor: theme.background }];
 
   return animate ? (
     <Animated.View
@@ -40,8 +37,8 @@ export function SplashOverlay() {
           scheduleOnRN(setVisible, false);
         }
       })}
-      style={styles.overlay}>
-      {wordmark}
+      style={overlayStyle}>
+      {content}
     </Animated.View>
   ) : (
     <View
@@ -50,8 +47,8 @@ export function SplashOverlay() {
           setAnimate(true);
         });
       }}
-      style={styles.overlay}>
-      {wordmark}
+      style={overlayStyle}>
+      {content}
     </View>
   );
 }
@@ -59,7 +56,6 @@ export function SplashOverlay() {
 const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: Colors.background,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 1000,

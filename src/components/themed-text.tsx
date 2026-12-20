@@ -4,7 +4,7 @@ import { Typography, type ThemeColor, type TypographyVariant } from '@/constants
 import { useTheme } from '@/hooks/use-theme';
 
 export type ThemedTextProps = TextProps & {
-  /** Type-scale variant from `Typography`. */
+  /** Text style from `Typography`. */
   type?: TypographyVariant;
   /** Palette color for the text. Defaults to `text`. */
   themeColor?: ThemeColor;

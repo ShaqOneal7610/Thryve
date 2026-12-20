@@ -1,23 +1,45 @@
 import { type PropsWithChildren } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Colors, Layout, Spacing } from '@/constants/theme';
+import { ThemedText } from '@/components/themed-text';
+import { Layout, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
+type ScreenProps = PropsWithChildren<{
+  /** Large, left-aligned screen title. */
+  title: string;
+  /** Quiet line under the title. */
+  subtitle?: string;
+}>;
 
 /**
- * Standard scrollable screen container.
+ * Standard scrollable screen with an Apple-style large title.
  *
- * Only the top safe-area edge is applied here: native tabs already handle the bottom
- * inset (Android wraps tab content in a safe area; iOS adjusts the first ScrollView's
- * content inset automatically so content can scroll behind the tab bar).
+ * Only the top safe-area edge is applied here: native tabs handle the bottom inset
+ * (Android wraps tab content in a safe area; iOS insets the first ScrollView).
  */
-export function Screen({ children }: PropsWithChildren) {
+export function Screen({ title, subtitle, children }: ScreenProps) {
+  const theme = useTheme();
+
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={[styles.safeArea, { backgroundColor: theme.background }]}>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+          <ThemedText type="largeTitle" accessibilityRole="header">
+            {title}
+          </ThemedText>
+          {subtitle ? (
+            <ThemedText type="subhead" themeColor="textSecondary" style={styles.subtitle}>
+              {subtitle}
+            </ThemedText>
+          ) : null}
+        </View>
         {children}
       </ScrollView>
     </SafeAreaView>
@@ -27,7 +49,6 @@ export function Screen({ children }: PropsWithChildren) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.background,
   },
   scroll: {
     flex: 1,
@@ -37,7 +58,13 @@ const styles = StyleSheet.create({
     maxWidth: Layout.maxContentWidth,
     alignSelf: 'center',
     paddingHorizontal: Layout.screenPadding,
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.xxxl,
+    paddingTop: Spacing.xxl,
+    paddingBottom: Spacing.huge,
+  },
+  header: {
+    marginBottom: Spacing.xxl,
+  },
+  subtitle: {
+    marginTop: Spacing.xs,
   },
 });
