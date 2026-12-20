@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { CheckInList } from '@/components/check-in/check-in-list';
 import { HabitList } from '@/components/home/habit-list';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
@@ -43,11 +44,17 @@ export default function DaySheet() {
       </View>
 
       {isFuture ? null : (
-        <HabitList
-          habits={habits}
-          completed={done}
-          onToggle={(habitId) => toggleHabit(date, habitId)}
-        />
+        <>
+          <HabitList
+            habits={habits}
+            completed={done}
+            onToggle={(habitId) => toggleHabit(date, habitId)}
+          />
+          <View style={styles.group}>
+            <ThemedText type="headline">Check-ins</ThemedText>
+            <CheckInList day={date} addLabel="Add a check-in" />
+          </View>
+        </>
       )}
 
       <View style={styles.done}>
@@ -66,6 +73,9 @@ const styles = StyleSheet.create({
   },
   header: {
     gap: Spacing.xs,
+  },
+  group: {
+    gap: Spacing.md,
   },
   done: {
     alignItems: 'center',

@@ -1,3 +1,4 @@
+import { CheckInList } from '@/components/check-in/check-in-list';
 import { BearGreeting } from '@/components/home/bear-greeting';
 import { ConsistencyCard } from '@/components/home/consistency-card';
 import { HabitCalendar } from '@/components/home/habit-calendar';
@@ -23,6 +24,10 @@ export default function HomeScreen() {
           completed={completed}
           onToggle={(habitId) => toggleHabit(today, habitId)}
         />
+      </Section>
+
+      <Section title="Check-ins">
+        <CheckInList day={today} />
       </Section>
 
       <Section title="This week">

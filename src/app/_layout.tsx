@@ -44,6 +44,15 @@ function ThemedRoot() {
             sheetCornerRadius: Radius.lg,
           }}
         />
+        <Stack.Screen
+          name="check-in"
+          options={{
+            presentation: 'formSheet',
+            sheetAllowedDetents: [0.85, 1],
+            sheetGrabberVisible: true,
+            sheetCornerRadius: Radius.lg,
+          }}
+        />
       </Stack>
       <SplashOverlay />
     </ThemeProvider>

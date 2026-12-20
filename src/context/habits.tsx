@@ -1,7 +1,8 @@
 import { createContext, useContext, useMemo, useState, type PropsWithChildren } from 'react';
 
+import { buildPlaceholderCheckIns } from '@/data/check-ins';
 import { buildPlaceholderLog, REST_WEEKDAY, todaysHabits, WEEKLY_TARGET } from '@/data/habits';
-import type { ActivityLevel, Habit, HabitLog } from '@/types/habits';
+import type { ActivityLevel, CheckIn, Habit, HabitLog, Mood } from '@/types/habits';
 import type { DayKey } from '@/utils/date';
 
 type HabitsState = {
@@ -19,6 +20,11 @@ type HabitsState = {
   /** Missed days the user chose to repair; they count toward the week. */
   repaired: DayKey[];
   repairDay: (day: DayKey) => void;
+
+  /** Check-ins, oldest first. Any number per day. */
+  checkIns: CheckIn[];
+  checkInsOn: (day: DayKey) => CheckIn[];
+  addCheckIn: (entry: { day: DayKey; mood: Mood; words: string[] }) => void;
 };
 
 const HabitsContext = createContext<HabitsState | null>(null);
@@ -39,6 +45,7 @@ export function HabitsProvider({ children }: PropsWithChildren) {
     buildPlaceholderLog(todaysHabits.map((habit) => habit.id))
   );
   const [repaired, setRepaired] = useState<DayKey[]>([]);
+  const [checkIns, setCheckIns] = useState<CheckIn[]>(() => buildPlaceholderCheckIns());
 
   const value = useMemo<HabitsState>(() => {
     const completedOn = (day: DayKey) => log[day] ?? [];
@@ -60,8 +67,23 @@ export function HabitsProvider({ children }: PropsWithChildren) {
       repaired,
       repairDay: (day) =>
         setRepaired((current) => (current.includes(day) ? current : [...current, day])),
+      checkIns,
+      checkInsOn: (day) => checkIns.filter((entry) => entry.day === day),
+      addCheckIn: ({ day, mood, words }) => {
+        const now = new Date();
+        setCheckIns((current) => [
+          ...current,
+          {
+            id: `c${now.getTime()}`,
+            day,
+            minutes: now.getHours() * 60 + now.getMinutes(),
+            mood,
+            words,
+          },
+        ]);
+      },
     };
-  }, [habits, log, repaired]);
+  }, [habits, log, repaired, checkIns]);
 
   return <HabitsContext.Provider value={value}>{children}</HabitsContext.Provider>;
 }
