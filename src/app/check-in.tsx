@@ -2,34 +2,81 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { CrisisCard, SuggestionCard } from '@/components/check-in/follow-up-card';
 import { MoodFace } from '@/components/check-in/mood-face';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Layout, Radius, Spacing } from '@/constants/theme';
 import { useHabits } from '@/context/habits';
 import { feelingWords, moods } from '@/data/check-ins';
+import { isSecondLowInARow, pickSuggestion, type Suggestion } from '@/data/suggestions';
 import { useTheme } from '@/hooks/use-theme';
 import type { Mood } from '@/types/habits';
 import { formatLongDate, fromDayKey, toDayKey } from '@/utils/date';
+import { softTap } from '@/utils/haptics';
+
+/** What the sheet shows after saving: one optional suggestion, or the support card. */
+type FollowUp = { kind: 'suggestion'; suggestion: Suggestion } | { kind: 'support' };
 
 /**
  * Check-in sheet: pick one of five faces, optionally add a few words, save.
- * People can check in as many times a day as they like.
+ * People can check in as many times a day as they like. After saving, the sheet offers
+ * one optional small action (or, after two lowest faces in a row, a support line).
  */
 export default function CheckInSheet() {
   const theme = useTheme();
   const params = useLocalSearchParams<{ date?: string }>();
   const day = params.date ?? toDayKey(new Date());
   const isToday = day === toDayKey(new Date());
-  const { checkInsOn, addCheckIn } = useHabits();
+  const { checkIns, checkInsOn, addCheckIn } = useHabits();
   const [mood, setMood] = useState<Mood | null>(null);
   const [words, setWords] = useState<string[]>([]);
+  const [followUp, setFollowUp] = useState<FollowUp | null>(null);
 
   const earlier = checkInsOn(day).length;
   const toggleWord = (word: string) =>
     setWords((current) =>
       current.includes(word) ? current.filter((item) => item !== word) : [...current, word]
     );
+
+  const save = () => {
+    if (!mood) return;
+    const previous = checkIns.at(-1);
+    addCheckIn({ day, mood, words });
+    // Suggestions are about right now, so past-day check-ins just close.
+    if (!isToday && !isSecondLowInARow(previous, mood)) {
+      router.back();
+      return;
+    }
+    setFollowUp(
+      isSecondLowInARow(previous, mood)
+        ? { kind: 'support' }
+        : { kind: 'suggestion', suggestion: pickSuggestion(mood) }
+    );
+  };
+
+  if (followUp) {
+    return (
+      <ScrollView
+        style={{ backgroundColor: theme.background }}
+        contentContainerStyle={styles.content}>
+        {followUp.kind === 'support' ? (
+          <CrisisCard onClose={() => router.back()} />
+        ) : (
+          <SuggestionCard
+            suggestion={followUp.suggestion}
+            onSkip={() => router.back()}
+            onAccept={() => {
+              router.back();
+              if (followUp.suggestion.id === 'breathing') {
+                router.navigate({ pathname: '/meditate', params: { mode: 'breathing' } });
+              }
+            }}
+          />
+        )}
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView
@@ -57,7 +104,10 @@ export default function CheckInSheet() {
               accessibilityRole="radio"
               accessibilityLabel={option.label}
               accessibilityState={{ selected }}
-              onPress={() => setMood(option.id)}
+              onPress={() => {
+                softTap();
+                setMood(option.id);
+              }}
               style={({ pressed }) => [styles.face, pressed && styles.pressed]}>
               <MoodFace
                 mood={option.id}
@@ -109,11 +159,7 @@ export default function CheckInSheet() {
       <Button
         label="Save check-in"
         disabled={!mood}
-        onPress={() => {
-          if (!mood) return;
-          addCheckIn({ day, mood, words });
-          router.back();
-        }}
+        onPress={save}
       />
     </ScrollView>
   );
