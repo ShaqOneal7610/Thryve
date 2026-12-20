@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { BreathingSession } from '@/components/meditation/breathing-session';
 import { CountdownRing } from '@/components/meditation/countdown-ring';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
@@ -9,6 +11,9 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Spacing } from '@/constants/theme';
 import { useCountdown } from '@/hooks/use-countdown';
 import { formatCountdown } from '@/utils/date';
+import { gentleFinish } from '@/utils/haptics';
+
+type Mode = 'timer' | 'breathing';
 
 const DURATIONS = [1, 3, 5, 10] as const;
 type Minutes = (typeof DURATIONS)[number];
@@ -21,9 +26,42 @@ const STATUS_LINE = {
 } as const;
 
 export default function MeditateScreen() {
+  const params = useLocalSearchParams<{ mode?: string; request?: string }>();
+  const requested: Mode = params.mode === 'breathing' ? 'breathing' : 'timer';
+  const [mode, setMode] = useState<Mode>(requested);
+
+  // Opening Meditate with ?mode=breathing (e.g. from a check-in suggestion) switches mode,
+  // adjusting state during render rather than in an effect.
+  // `request` changes on every visit, so asking twice still switches.
+  const [trackedRequest, setTrackedRequest] = useState(params.request);
+  if (trackedRequest !== params.request) {
+    setTrackedRequest(params.request);
+    if (params.mode) setMode(requested);
+  }
+
+  return (
+    <Screen title="Meditate" subtitle="Find a quiet moment, just for you.">
+      <SegmentedControl
+        options={[
+          { value: 'timer', label: 'Timer' },
+          { value: 'breathing', label: 'Breathing reset' },
+        ]}
+        value={mode}
+        onChange={setMode}
+      />
+      {mode === 'timer' ? <TimerSession /> : <BreathingSession />}
+    </Screen>
+  );
+}
+
+function TimerSession() {
   const [minutes, setMinutes] = useState<Minutes>(3);
   const durationMs = minutes * 60_000;
   const { status, remainingMs, start, pause, reset } = useCountdown(durationMs);
+
+  useEffect(() => {
+    if (status === 'done') gentleFinish();
+  }, [status]);
 
   const primary =
     status === 'running'
@@ -35,7 +73,7 @@ export default function MeditateScreen() {
           : { label: 'Start', onPress: start };
 
   return (
-    <Screen title="Meditate" subtitle="Find a quiet moment, just for you.">
+    <View style={styles.session}>
       <SegmentedControl
         options={DURATIONS.map((value) => ({
           value,
@@ -65,11 +103,14 @@ export default function MeditateScreen() {
         <Button label={primary.label} onPress={primary.onPress} />
         {status === 'paused' ? <Button label="Reset" variant="plain" onPress={reset} /> : null}
       </View>
-    </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  session: {
+    gap: Spacing.lg,
+  },
   ringWrap: {
     alignItems: 'center',
     marginTop: Spacing.huge,

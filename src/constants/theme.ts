@@ -43,6 +43,8 @@ export type Palette = {
   /** Text / icons placed on an accent fill. */
   onAccent: string;
 
+  /** Soft glow behind the breathing circle. */
+  glow: string;
   /** Bear cheek blush. */
   blush: string;
   /** Habit grid intensity, from no activity (0) to most (4). */
@@ -70,6 +72,7 @@ export const Themes: Record<ThemeName, Palette> = {
     accentText: '#367F5B',
     accentSoft: '#DDEEE3',
     onAccent: '#FFFFFF',
+    glow: '#8FCFA9',
     blush: '#F2B5AC',
     habitLevels: ['#E9E8E1', '#CBE6D4', '#96CFAB', '#5AAA7E', '#367F5B'],
   },
@@ -89,6 +92,7 @@ export const Themes: Record<ThemeName, Palette> = {
     accentText: '#7FD1A8',
     accentSoft: '#22382F',
     onAccent: '#0F241A',
+    glow: '#7FD1A8',
     blush: '#C48C88',
     habitLevels: ['#262B33', '#24443A', '#2F6B52', '#4F9E78', '#7FD1A8'],
   },
@@ -108,6 +112,7 @@ export const Themes: Record<ThemeName, Palette> = {
     accentText: '#9E5F16',
     accentSoft: '#F7E2C6',
     onAccent: '#3B2A20',
+    glow: '#F2BE78',
     blush: '#EFA48D',
     habitLevels: ['#F1E3D5', '#F4D4A8', '#E8B46E', '#D4913A', '#A86A22'],
   },
