@@ -1,4 +1,5 @@
 import { BearGreeting } from '@/components/home/bear-greeting';
+import { ConsistencyCard } from '@/components/home/consistency-card';
 import { HabitCalendar } from '@/components/home/habit-calendar';
 import { HabitList } from '@/components/home/habit-list';
 import { Screen } from '@/components/ui/screen';
@@ -22,6 +23,10 @@ export default function HomeScreen() {
           completed={completed}
           onToggle={(habitId) => toggleHabit(today, habitId)}
         />
+      </Section>
+
+      <Section title="This week">
+        <ConsistencyCard />
       </Section>
 
       <Section title="Your rhythm">

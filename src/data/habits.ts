@@ -3,7 +3,7 @@
  */
 
 import type { Habit, HabitLog } from '@/types/habits';
-import { addDays, startOfDay, toDayKey } from '@/utils/date';
+import { addDays, startOfDay, startOfWeek, toDayKey } from '@/utils/date';
 
 export const todaysHabits: Habit[] = [
   {
@@ -35,6 +35,12 @@ export const todaysHabits: Habit[] = [
 /** Habits already ticked off today in the placeholder state. */
 export const initiallyCompleted = ['water', 'stretch'];
 
+/** Weekly consistency target: active days out of 7. */
+export const WEEKLY_TARGET = 5;
+
+/** Planned rest day (JS weekday, 0 = Sunday). Saturday by default. */
+export const REST_WEEKDAY = 6;
+
 /** How many days of placeholder history to generate (a little over a year). */
 export const HISTORY_DAYS = 53 * 7;
 
@@ -54,6 +60,8 @@ export function buildPlaceholderLog(habitIds: string[], today = new Date()): Hab
 
   for (let daysAgo = HISTORY_DAYS; daysAgo >= 1; daysAgo--) {
     const date = addDays(end, -daysAgo);
+    // Rest days stay quiet in the placeholder history.
+    if (date.getDay() === REST_WEEKDAY) continue;
     const progress = 1 - daysAgo / HISTORY_DAYS;
     const value = noise(date.getTime() / 86_400_000) * 0.85 + progress * 0.4 - 0.25;
     const count = Math.min(habitIds.length, Math.max(0, Math.floor(value * (habitIds.length + 0.5))));
@@ -65,6 +73,10 @@ export function buildPlaceholderLog(habitIds: string[], today = new Date()): Hab
       );
     }
   }
+
+  // Leave one missed day earlier this week so the gentle repair option has something to show.
+  const monday = startOfWeek(end);
+  if (monday < end) delete log[toDayKey(monday)];
 
   log[toDayKey(end)] = initiallyCompleted.filter((id) => habitIds.includes(id));
   return log;

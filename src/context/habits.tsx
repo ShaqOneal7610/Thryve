@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, useState, type PropsWithChildren } from 'react';
 
-import { buildPlaceholderLog, todaysHabits } from '@/data/habits';
+import { buildPlaceholderLog, REST_WEEKDAY, todaysHabits, WEEKLY_TARGET } from '@/data/habits';
 import type { ActivityLevel, Habit, HabitLog } from '@/types/habits';
 import type { DayKey } from '@/utils/date';
 
@@ -11,6 +11,14 @@ type HabitsState = {
   completedOn: (day: DayKey) => string[];
   levelOn: (day: DayKey) => ActivityLevel;
   toggleHabit: (day: DayKey, habitId: string) => void;
+
+  /** Active days the user aims for each week (out of 7). */
+  weeklyTarget: number;
+  /** Planned rest day as a JS weekday (0 = Sunday). Never counts as missed. */
+  restWeekday: number;
+  /** Missed days the user chose to repair; they count toward the week. */
+  repaired: DayKey[];
+  repairDay: (day: DayKey) => void;
 };
 
 const HabitsContext = createContext<HabitsState | null>(null);
@@ -30,6 +38,7 @@ export function HabitsProvider({ children }: PropsWithChildren) {
   const [log, setLog] = useState<HabitLog>(() =>
     buildPlaceholderLog(todaysHabits.map((habit) => habit.id))
   );
+  const [repaired, setRepaired] = useState<DayKey[]>([]);
 
   const value = useMemo<HabitsState>(() => {
     const completedOn = (day: DayKey) => log[day] ?? [];
@@ -46,8 +55,13 @@ export function HabitsProvider({ children }: PropsWithChildren) {
             : [...done, habitId];
           return { ...current, [day]: next };
         }),
+      weeklyTarget: WEEKLY_TARGET,
+      restWeekday: REST_WEEKDAY,
+      repaired,
+      repairDay: (day) =>
+        setRepaired((current) => (current.includes(day) ? current : [...current, day])),
     };
-  }, [habits, log]);
+  }, [habits, log, repaired]);
 
   return <HabitsContext.Provider value={value}>{children}</HabitsContext.Provider>;
 }
