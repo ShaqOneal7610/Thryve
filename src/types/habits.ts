@@ -37,9 +37,12 @@ export type CheckIn = {
   words: string[];
 };
 
-export type SleepTip = {
+/** One step of the evening wind-down. */
+export type WindDownStep = {
   id: string;
   title: string;
   detail: string;
   icon: IconName;
+  /** The bear turns sleepy from this step on. */
+  sleepy?: boolean;
 };

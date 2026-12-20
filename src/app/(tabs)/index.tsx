@@ -3,9 +3,11 @@ import { BearGreeting } from '@/components/home/bear-greeting';
 import { ConsistencyCard } from '@/components/home/consistency-card';
 import { HabitCalendar } from '@/components/home/habit-calendar';
 import { HabitList } from '@/components/home/habit-list';
+import { ShortNightCard } from '@/components/home/short-night-card';
 import { Screen } from '@/components/ui/screen';
 import { Section } from '@/components/ui/section';
 import { useHabits } from '@/context/habits';
+import { isMorningAfterShortNight } from '@/data/sleep';
 import { formatLongDate, getGreeting, toDayKey } from '@/utils/date';
 
 export default function HomeScreen() {
@@ -17,6 +19,8 @@ export default function HomeScreen() {
   return (
     <Screen title={getGreeting(now)} subtitle={formatLongDate(now)}>
       <BearGreeting done={completed.length} total={habits.length} />
+
+      {isMorningAfterShortNight(now) ? <ShortNightCard /> : null}
 
       <Section title="Today">
         <HabitList
