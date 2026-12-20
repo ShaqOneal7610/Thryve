@@ -21,6 +21,8 @@ export type Palette = {
   surface: string;
   /** Quiet fills: segmented control track, empty ring dots, swatch wells. */
   surfaceMuted: string;
+  /** Raised controls sitting on a muted track (selected segment). */
+  surfaceRaised: string;
   /** Hairlines between list rows. */
   separator: string;
   /** Card outline (transparent in light themes, where shadows do the work). */
@@ -57,6 +59,7 @@ export const Themes: Record<ThemeName, Palette> = {
     background: '#F6F5F1',
     surface: '#FFFFFF',
     surfaceMuted: '#ECEBE5',
+    surfaceRaised: '#FFFFFF',
     separator: '#E6E4DD',
     cardBorder: 'transparent',
     shadow: '0px 6px 20px rgba(31, 36, 33, 0.07)',
@@ -75,6 +78,7 @@ export const Themes: Record<ThemeName, Palette> = {
     background: '#14171C',
     surface: '#1D2128',
     surfaceMuted: '#2A2F38',
+    surfaceRaised: '#3B414C',
     separator: '#2C313A',
     cardBorder: '#262B33',
     shadow: '0px 8px 24px rgba(0, 0, 0, 0.35)',
@@ -93,6 +97,7 @@ export const Themes: Record<ThemeName, Palette> = {
     background: '#FBF1E8',
     surface: '#FFF9F4',
     surfaceMuted: '#F2E3D5',
+    surfaceRaised: '#FFF9F4',
     separator: '#EEDDCD',
     cardBorder: 'transparent',
     shadow: '0px 6px 20px rgba(92, 56, 30, 0.08)',

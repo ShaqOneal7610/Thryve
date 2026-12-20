@@ -1,0 +1,61 @@
+import { createContext, useContext, useMemo, useState, type PropsWithChildren } from 'react';
+
+import { buildPlaceholderLog, todaysHabits } from '@/data/habits';
+import type { ActivityLevel, Habit, HabitLog } from '@/types/habits';
+import type { DayKey } from '@/utils/date';
+
+type HabitsState = {
+  /** The habits the user tracks every day. */
+  habits: Habit[];
+  log: HabitLog;
+  completedOn: (day: DayKey) => string[];
+  levelOn: (day: DayKey) => ActivityLevel;
+  toggleHabit: (day: DayKey, habitId: string) => void;
+};
+
+const HabitsContext = createContext<HabitsState | null>(null);
+
+/** Grid intensity from the share of habits done that day. */
+export function levelFor(done: number, total: number): ActivityLevel {
+  if (done <= 0 || total <= 0) return 0;
+  return Math.min(4, Math.ceil((done / total) * 4)) as ActivityLevel;
+}
+
+/**
+ * Habit tracking state, shared by Home, the grid and the day sheet.
+ * Placeholder data held in memory only; nothing is saved yet.
+ */
+export function HabitsProvider({ children }: PropsWithChildren) {
+  const [habits] = useState<Habit[]>(todaysHabits);
+  const [log, setLog] = useState<HabitLog>(() =>
+    buildPlaceholderLog(todaysHabits.map((habit) => habit.id))
+  );
+
+  const value = useMemo<HabitsState>(() => {
+    const completedOn = (day: DayKey) => log[day] ?? [];
+    return {
+      habits,
+      log,
+      completedOn,
+      levelOn: (day) => levelFor(completedOn(day).length, habits.length),
+      toggleHabit: (day, habitId) =>
+        setLog((current) => {
+          const done = current[day] ?? [];
+          const next = done.includes(habitId)
+            ? done.filter((id) => id !== habitId)
+            : [...done, habitId];
+          return { ...current, [day]: next };
+        }),
+    };
+  }, [habits, log]);
+
+  return <HabitsContext.Provider value={value}>{children}</HabitsContext.Provider>;
+}
+
+export function useHabits(): HabitsState {
+  const state = useContext(HabitsContext);
+  if (!state) {
+    throw new Error('useHabits must be used inside <HabitsProvider>.');
+  }
+  return state;
+}

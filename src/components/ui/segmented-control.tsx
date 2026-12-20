@@ -36,7 +36,7 @@ export function SegmentedControl<T extends string | number>({
             onPress={() => onChange(option.value)}
             style={[
               styles.segment,
-              selected && { backgroundColor: theme.surface, boxShadow: theme.shadow },
+              selected && { backgroundColor: theme.surfaceRaised, boxShadow: theme.shadow },
             ]}>
             <ThemedText type={selected ? 'headline' : 'callout'} themeColor={selected ? 'text' : 'textSecondary'}>
               {option.label}

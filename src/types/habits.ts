@@ -1,4 +1,5 @@
 import type { IconName } from '@/components/ui/icon';
+import type { DayKey } from '@/utils/date';
 
 export type Habit = {
   id: string;
@@ -10,10 +11,8 @@ export type Habit = {
 /** 0 = nothing done that day, 4 = every habit done. */
 export type ActivityLevel = 0 | 1 | 2 | 3 | 4;
 
-export type HabitDay = {
-  date: Date;
-  level: ActivityLevel;
-};
+/** Completed habit ids, keyed by day. */
+export type HabitLog = Record<DayKey, string[]>;
 
 export type SleepTip = {
   id: string;

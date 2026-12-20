@@ -2,7 +2,8 @@
  * Placeholder habit data. Replace with real tracking once features are built.
  */
 
-import type { ActivityLevel, Habit, HabitDay } from '@/types/habits';
+import type { Habit, HabitLog } from '@/types/habits';
+import { addDays, startOfDay, toDayKey } from '@/utils/date';
 
 export const todaysHabits: Habit[] = [
   {
@@ -31,41 +32,40 @@ export const todaysHabits: Habit[] = [
   },
 ];
 
-/** Habits already ticked off in the placeholder state. */
+/** Habits already ticked off today in the placeholder state. */
 export const initiallyCompleted = ['water', 'stretch'];
 
-/** Deterministic pseudo-random number in [0, 1) for a given day, so the grid is stable. */
+/** How many days of placeholder history to generate (a little over a year). */
+export const HISTORY_DAYS = 53 * 7;
+
+/** Deterministic pseudo-random number in [0, 1) for a given day, so the history is stable. */
 function noise(seed: number): number {
   const x = Math.sin(seed * 12.9898) * 43758.5453;
   return x - Math.floor(x);
 }
 
 /**
- * Builds `weeks` columns of 7 days (Sunday → Saturday) ending with the current week.
- * Days after `today` are `null` so the grid can leave them empty.
+ * Builds a placeholder log of completed habits for the past year, gently trending upward
+ * like a habit taking root. Today starts with `initiallyCompleted`.
  */
-export function buildHabitHistory(weeks: number, today = new Date()): (HabitDay | null)[][] {
-  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const start = new Date(end);
-  start.setDate(end.getDate() - end.getDay() - (weeks - 1) * 7);
+export function buildPlaceholderLog(habitIds: string[], today = new Date()): HabitLog {
+  const end = startOfDay(today);
+  const log: HabitLog = {};
 
-  const columns: (HabitDay | null)[][] = [];
-  for (let week = 0; week < weeks; week++) {
-    const column: (HabitDay | null)[] = [];
-    for (let day = 0; day < 7; day++) {
-      const date = new Date(start);
-      date.setDate(start.getDate() + week * 7 + day);
-      if (date > end) {
-        column.push(null);
-        continue;
-      }
-      // Gently trending upward over time, like a habit taking root.
-      const progress = week / Math.max(weeks - 1, 1);
-      const value = noise(date.getTime() / 86_400_000) * 0.85 + progress * 0.4 - 0.25;
-      const level = Math.min(4, Math.max(0, Math.floor(value * 4.5))) as ActivityLevel;
-      column.push({ date, level });
+  for (let daysAgo = HISTORY_DAYS; daysAgo >= 1; daysAgo--) {
+    const date = addDays(end, -daysAgo);
+    const progress = 1 - daysAgo / HISTORY_DAYS;
+    const value = noise(date.getTime() / 86_400_000) * 0.85 + progress * 0.4 - 0.25;
+    const count = Math.min(habitIds.length, Math.max(0, Math.floor(value * (habitIds.length + 0.5))));
+    if (count > 0) {
+      const offset = daysAgo % habitIds.length;
+      log[toDayKey(date)] = Array.from(
+        { length: count },
+        (_, index) => habitIds[(offset + index) % habitIds.length]
+      );
     }
-    columns.push(column);
   }
-  return columns;
+
+  log[toDayKey(end)] = initiallyCompleted.filter((id) => habitIds.includes(id));
+  return log;
 }

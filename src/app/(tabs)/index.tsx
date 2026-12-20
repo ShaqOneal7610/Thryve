@@ -1,32 +1,31 @@
-import { useState } from 'react';
-
 import { BearGreeting } from '@/components/home/bear-greeting';
-import { HabitGrid } from '@/components/home/habit-grid';
+import { HabitCalendar } from '@/components/home/habit-calendar';
 import { HabitList } from '@/components/home/habit-list';
 import { Screen } from '@/components/ui/screen';
 import { Section } from '@/components/ui/section';
-import { initiallyCompleted, todaysHabits } from '@/data/habits';
-import { formatLongDate, getGreeting } from '@/utils/date';
+import { useHabits } from '@/context/habits';
+import { formatLongDate, getGreeting, toDayKey } from '@/utils/date';
 
 export default function HomeScreen() {
-  const [completed, setCompleted] = useState<string[]>(initiallyCompleted);
+  const { habits, completedOn, toggleHabit } = useHabits();
   const now = new Date();
-
-  const toggle = (id: string) =>
-    setCompleted((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
-    );
+  const today = toDayKey(now);
+  const completed = completedOn(today);
 
   return (
     <Screen title={getGreeting(now)} subtitle={formatLongDate(now)}>
-      <BearGreeting done={completed.length} total={todaysHabits.length} />
+      <BearGreeting done={completed.length} total={habits.length} />
 
       <Section title="Today">
-        <HabitList habits={todaysHabits} completed={completed} onToggle={toggle} />
+        <HabitList
+          habits={habits}
+          completed={completed}
+          onToggle={(habitId) => toggleHabit(today, habitId)}
+        />
       </Section>
 
       <Section title="Your rhythm">
-        <HabitGrid />
+        <HabitCalendar />
       </Section>
     </Screen>
   );

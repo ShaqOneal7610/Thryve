@@ -4,7 +4,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useMemo } from 'react';
 
 import { SplashOverlay } from '@/components/splash-overlay';
-import { getNavigationTheme } from '@/constants/theme';
+import { getNavigationTheme, Radius } from '@/constants/theme';
+import { HabitsProvider } from '@/context/habits';
 import { PreferencesProvider } from '@/context/preferences';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -13,7 +14,9 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   return (
     <PreferencesProvider>
-      <ThemedRoot />
+      <HabitsProvider>
+        <ThemedRoot />
+      </HabitsProvider>
     </PreferencesProvider>
   );
 }
@@ -30,8 +33,18 @@ function ThemedRoot() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: theme.background },
-        }}
-      />
+        }}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="day/[date]"
+          options={{
+            presentation: 'formSheet',
+            sheetAllowedDetents: [0.65, 1],
+            sheetGrabberVisible: true,
+            sheetCornerRadius: Radius.lg,
+          }}
+        />
+      </Stack>
       <SplashOverlay />
     </ThemeProvider>
   );
