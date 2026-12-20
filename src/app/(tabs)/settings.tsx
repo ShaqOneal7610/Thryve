@@ -1,6 +1,7 @@
 import { StyleSheet } from 'react-native';
 
 import { BearColorPicker } from '@/components/settings/bear-color-picker';
+import { ReminderSetting } from '@/components/settings/reminder-setting';
 import { ThemePicker } from '@/components/settings/theme-picker';
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui/screen';
@@ -12,6 +13,10 @@ export default function SettingsScreen() {
     <Screen title="Settings" subtitle="Make Thryve feel like yours.">
       <Section title="Theme" first>
         <ThemePicker />
+      </Section>
+
+      <Section title="Reminder">
+        <ReminderSetting />
       </Section>
 
       <Section title="Bear colour">

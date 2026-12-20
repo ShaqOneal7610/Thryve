@@ -35,6 +35,16 @@ function ThemedRoot() {
           contentStyle: { backgroundColor: theme.background },
         }}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="onboarding" options={{ gestureEnabled: false, animation: 'fade' }} />
+        <Stack.Screen
+          name="reminder"
+          options={{
+            presentation: 'formSheet',
+            sheetAllowedDetents: [0.85, 1],
+            sheetGrabberVisible: true,
+            sheetCornerRadius: Radius.lg,
+          }}
+        />
         <Stack.Screen
           name="day/[date]"
           options={{
