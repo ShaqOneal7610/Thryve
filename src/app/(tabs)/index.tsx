@@ -9,7 +9,7 @@ import { useHabits } from '@/context/habits';
 import { formatLongDate, getGreeting, toDayKey } from '@/utils/date';
 
 export default function HomeScreen() {
-  const { habits, completedOn, toggleHabit } = useHabits();
+  const { habits, completedOn, autoDoneOn, toggleHabit } = useHabits();
   const now = new Date();
   const today = toDayKey(now);
   const completed = completedOn(today);
@@ -22,6 +22,7 @@ export default function HomeScreen() {
         <HabitList
           habits={habits}
           completed={completed}
+          autoDone={autoDoneOn(today)}
           onToggle={(habitId) => toggleHabit(today, habitId)}
         />
       </Section>

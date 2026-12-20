@@ -14,7 +14,7 @@ import { formatLongDate, fromDayKey, startOfDay, toDayKey } from '@/utils/date';
 export default function DaySheet() {
   const theme = useTheme();
   const { date } = useLocalSearchParams<{ date: string }>();
-  const { habits, completedOn, toggleHabit } = useHabits();
+  const { habits, completedOn, autoDoneOn, toggleHabit } = useHabits();
 
   const day = fromDayKey(date);
   const isToday = date === toDayKey(new Date());
@@ -48,6 +48,7 @@ export default function DaySheet() {
           <HabitList
             habits={habits}
             completed={done}
+            autoDone={autoDoneOn(date)}
             onToggle={(habitId) => toggleHabit(date, habitId)}
           />
           <View style={styles.group}>

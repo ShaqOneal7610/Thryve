@@ -19,10 +19,11 @@ export const todaysHabits: Habit[] = [
     icon: { ios: 'figure.cooldown', android: 'self_improvement', web: 'self_improvement' },
   },
   {
-    id: 'walk',
-    title: 'Walk outside',
-    detail: '15 minutes of fresh air',
+    id: 'movement',
+    title: 'Movement',
+    detail: 'A brisk 10-minute walk or any workout',
     icon: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' },
+    auto: 'movement',
   },
   {
     id: 'read',

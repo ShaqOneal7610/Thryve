@@ -6,7 +6,17 @@ export type Habit = {
   title: string;
   detail: string;
   icon: IconName;
+  /** Filled in automatically from activity data instead of being ticked by hand. */
+  auto?: 'movement';
 };
+
+/** One piece of placeholder activity data (later: from the phone's step and workout data). */
+export type Activity =
+  | { kind: 'walk'; minutes: number; brisk: boolean; outdoors: boolean }
+  | { kind: 'workout'; minutes: number; name: string };
+
+/** Activities, keyed by day. */
+export type ActivityLog = Record<DayKey, Activity[]>;
 
 /** 0 = nothing done that day, 4 = every habit done. */
 export type ActivityLevel = 0 | 1 | 2 | 3 | 4;

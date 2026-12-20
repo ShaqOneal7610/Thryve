@@ -12,17 +12,23 @@ import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/ui/icon';
 import { GroupedList } from '@/components/ui/list-row';
 import { Radius, Spacing } from '@/constants/theme';
+import { activitySource, describeActivity } from '@/data/activity';
 import { useTheme } from '@/hooks/use-theme';
-import type { Habit } from '@/types/habits';
+import type { Activity, Habit } from '@/types/habits';
 
 type HabitListProps = {
   habits: Habit[];
   completed: string[];
+  /** Habits filled in automatically, with the activity that filled them. */
+  autoDone?: Record<string, Activity>;
   onToggle: (id: string) => void;
 };
 
-/** Today's habits as an inset grouped list. Tapping a row ticks the habit off. */
-export function HabitList({ habits, completed, onToggle }: HabitListProps) {
+/**
+ * Today's habits as an inset grouped list. Tapping a row ticks the habit off; habits
+ * filled in from activity show where the tick came from instead.
+ */
+export function HabitList({ habits, completed, autoDone = {}, onToggle }: HabitListProps) {
   return (
     <GroupedList>
       {habits.map((habit) => (
@@ -30,6 +36,7 @@ export function HabitList({ habits, completed, onToggle }: HabitListProps) {
           key={habit.id}
           habit={habit}
           done={completed.includes(habit.id)}
+          source={autoDone[habit.id]}
           onToggle={() => onToggle(habit.id)}
         />
       ))}
@@ -37,7 +44,15 @@ export function HabitList({ habits, completed, onToggle }: HabitListProps) {
   );
 }
 
-function HabitRow({ habit, done, onToggle }: { habit: Habit; done: boolean; onToggle: () => void }) {
+type HabitRowProps = {
+  habit: Habit;
+  done: boolean;
+  /** Set when the habit was filled in automatically. */
+  source?: Activity;
+  onToggle: () => void;
+};
+
+function HabitRow({ habit, done, source, onToggle }: HabitRowProps) {
   const theme = useTheme();
   const fill = useSharedValue(done ? 1 : 0);
   const scale = useSharedValue(1);
@@ -55,7 +70,11 @@ function HabitRow({ habit, done, onToggle }: { habit: Habit; done: boolean; onTo
     <Pressable
       accessibilityRole="checkbox"
       accessibilityState={{ checked: done }}
-      accessibilityLabel={habit.title}
+      accessibilityLabel={
+        source ? `${habit.title}, ${describeActivity(source)}, ${activitySource(source)}` : habit.title
+      }
+      accessibilityHint={source ? 'Filled in automatically' : undefined}
+      disabled={!!source}
       onPress={() => {
         scale.set(
           withSequence(
@@ -72,8 +91,20 @@ function HabitRow({ habit, done, onToggle }: { habit: Habit; done: boolean; onTo
           {habit.title}
         </ThemedText>
         <ThemedText type="footnote" themeColor="textTertiary">
-          {habit.detail}
+          {source ? describeActivity(source) : habit.detail}
         </ThemedText>
+        {source ? (
+          <View style={styles.sourceLabel}>
+            <Icon
+              name={{ ios: 'arrow.triangle.2.circlepath', android: 'sync', web: 'sync' }}
+              size={12}
+              color="accentText"
+            />
+            <ThemedText type="caption" themeColor="accentText">
+              {activitySource(source)}
+            </ThemedText>
+          </View>
+        ) : null}
       </View>
       <View style={[styles.checkRing, { borderColor: done ? theme.accent : theme.separator }]}>
         <Animated.View style={[styles.checkFill, { backgroundColor: theme.accent }, checkStyle]}>
@@ -101,6 +132,12 @@ const styles = StyleSheet.create({
   text: {
     flex: 1,
     gap: Spacing.xxs,
+  },
+  sourceLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    marginTop: Spacing.xxs,
   },
   checkRing: {
     width: 28,
