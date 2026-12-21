@@ -45,7 +45,7 @@ export function ThemePicker() {
 }
 
 /** A tiny "window" onto a theme: its background, a card, and its accent. */
-function ThemeSwatch({ name }: { name: ThemeName }) {
+export function ThemeSwatch({ name }: { name: ThemeName }) {
   const palette = Themes[name];
 
   return (

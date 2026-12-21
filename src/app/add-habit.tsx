@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -28,12 +28,11 @@ import { softTap } from '@/utils/haptics';
  * best-supported habit technique, and the new habit follows a moment the person already
  * has. Each habit also gets a tiny version and a weekly target with rest days.
  *
- * Opened from the habit library, and from the quiz ("I'll make my own").
+ * Opened from the habit library.
  */
 export default function AddHabitSheet() {
   const theme = useTheme();
-  const { from } = useLocalSearchParams<{ from?: string }>();
-  const { addCustomHabit, setActiveHabits } = useHabits();
+  const { addCustomHabit } = useHabits();
   const [cueText, setCueText] = useState('');
   const [chip, setChip] = useState<CueChip | null>(null);
   const [action, setAction] = useState('');
@@ -48,7 +47,7 @@ export default function AddHabitSheet() {
     const trimmedAction = action.trim();
     const title = trimmedAction.charAt(0).toUpperCase() + trimmedAction.slice(1);
     const cue = chip && chip.fill === cueText.trim() ? chip.cue : `After I ${cueText.trim()}`;
-    const id = addCustomHabit({
+    addCustomHabit({
       title,
       cue,
       tinyAction: tiny.trim() || title,
@@ -56,12 +55,6 @@ export default function AddHabitSheet() {
       restDaysPerWeek: restDaysForTarget(target),
     });
     softTap();
-    if (from === 'quiz') {
-      // First launch: this one habit is the whole start.
-      setActiveHabits([id]);
-      router.replace('/onboarding');
-      return;
-    }
     router.back();
   };
 

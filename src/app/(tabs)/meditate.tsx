@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Spacing } from '@/constants/theme';
+import { usePreferences } from '@/context/preferences';
+import { meditateDefaults } from '@/data/quiz';
 import { useCountdown } from '@/hooks/use-countdown';
 import { formatCountdown } from '@/utils/date';
 import { gentleFinish } from '@/utils/haptics';
@@ -27,7 +29,10 @@ const STATUS_LINE = {
 
 export default function MeditateScreen() {
   const params = useLocalSearchParams<{ mode?: string; request?: string }>();
-  const requested: Mode = params.mode === 'breathing' ? 'breathing' : 'timer';
+  const { quizAnswers } = usePreferences();
+  // Without a request, open on what suits the person's goals (breathing for "Feeling calmer").
+  const defaults = meditateDefaults(quizAnswers);
+  const requested: Mode = params.mode === 'breathing' ? 'breathing' : params.mode ? 'timer' : defaults.mode;
   const [mode, setMode] = useState<Mode>(requested);
 
   // Opening Meditate with ?mode=breathing (e.g. from a check-in suggestion) switches mode,
@@ -49,13 +54,14 @@ export default function MeditateScreen() {
         value={mode}
         onChange={setMode}
       />
-      {mode === 'timer' ? <TimerSession /> : <BreathingSession />}
+      {mode === 'timer' ? <TimerSession initial={defaults.minutes} /> : <BreathingSession />}
     </Screen>
   );
 }
 
-function TimerSession() {
-  const [minutes, setMinutes] = useState<Minutes>(3);
+/** The timer starts at the time the person said they have each day. */
+function TimerSession({ initial }: { initial: Minutes }) {
+  const [minutes, setMinutes] = useState<Minutes>(initial);
   const durationMs = minutes * 60_000;
   const { status, remainingMs, start, pause, reset } = useCountdown(durationMs);
 

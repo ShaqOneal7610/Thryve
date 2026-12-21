@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/icon';
 import { GroupedList } from '@/components/ui/list-row';
 import { Layout, Radius, Spacing } from '@/constants/theme';
 import { useHabits } from '@/context/habits';
+import { usePreferences } from '@/context/preferences';
 import { useTheme } from '@/hooks/use-theme';
 import { softTap } from '@/utils/haptics';
 
@@ -17,6 +18,13 @@ import { softTap } from '@/utils/haptics';
 export default function HabitsSheet() {
   const theme = useTheme();
   const { library, isActive, setHabitActive } = useHabits();
+  const { quizAnswers } = usePreferences();
+  // Faith study only shows for people who asked for it in the quiz (or already have it on).
+  // Installs from before the quiz keep seeing it as before.
+  const shown = library.filter(
+    (habit) =>
+      habit.id !== 'faith' || !quizAnswers || quizAnswers.faith === 'yes' || isActive(habit.id)
+  );
 
   return (
     <ScrollView
@@ -34,7 +42,7 @@ export default function HabitsSheet() {
       </View>
 
       <GroupedList>
-        {library.map((habit) => {
+        {shown.map((habit) => {
           const on = isActive(habit.id);
           return (
             <Pressable

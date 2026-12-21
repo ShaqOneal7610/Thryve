@@ -9,11 +9,15 @@ import {
 import { Appearance } from 'react-native';
 
 import { Themes, type BearColorName, type Palette, type ThemeName } from '@/constants/theme';
+import type { QuizAnswers } from '@/data/quiz';
 import { defaultReminder, type Reminder } from '@/data/reminders';
 import { loadJson, saveJson, StorageKeys } from '@/lib/local-store';
 import type { PauseReason } from '@/types/habits';
 import type { DayKey } from '@/utils/date';
 import { setHapticsEnabled } from '@/utils/haptics';
+
+/** Grid extras that are introduced with one short line, the first time each happens. */
+export type GridExtra = 'rest' | 'seal' | 'snow';
 
 /** The Home card slot's cards, each dismissable for the day. */
 export type HomeCard = 'comeback' | 'goEasy' | 'slip';
@@ -34,6 +38,12 @@ type SavedPreferences = {
   reminderOn: boolean;
   /** Whether first-launch setup (sign-in, quiz, reminder) is finished. */
   onboarded: boolean;
+  /** "Let's get to know you" answers. Null for installs from before the quiz. */
+  quizAnswers: QuizAnswers | null;
+  /** The day setup finished. The grid stays simple for the first two weeks after it. */
+  firstUsedOn: DayKey | null;
+  /** Grid extras whose one-line introduction has been shown. */
+  seenExtras: GridExtra[];
 
   // Your rules
   hapticsOn: boolean;
@@ -65,6 +75,9 @@ const DEFAULTS: SavedPreferences = {
   reminder: defaultReminder,
   reminderOn: false,
   onboarded: false,
+  quizAnswers: null,
+  firstUsedOn: null,
+  seenExtras: [],
   hapticsOn: true,
   bearCommentsOn: true,
   showDaysCount: true,

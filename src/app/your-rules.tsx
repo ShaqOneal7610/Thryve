@@ -279,6 +279,23 @@ export default function YourRulesSheet() {
                 detail="No history, the default habits"
                 onPress={() => resetTo(buildEmpty())}
               />,
+              <SettingsRow
+                key="replay"
+                icon={icons.fresh}
+                title="Replay first launch"
+                detail="Erases history. Welcome and the quiz again, as a new user"
+                onPress={() => {
+                  resetTo(buildEmpty());
+                  // A new user has no reminder and no bedtime until the quiz sets them.
+                  prefs.setReminderOn(false);
+                  prefs.setBedtime(null);
+                  prefs.setQuizAnswers(null);
+                  prefs.setFirstUsedOn(null);
+                  prefs.setSeenExtras([]);
+                  prefs.setCelebratedSeals([]);
+                  prefs.setOnboarded(false);
+                }}
+              />,
             ]}
           </GroupedList>
         </Group>

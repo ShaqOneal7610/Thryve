@@ -13,16 +13,23 @@ import { DaysShowedUpCard } from '@/components/grid/days-showed-up-card';
 import { WeekBlock } from '@/components/grid/week-block';
 import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/card';
-import { Icon } from '@/components/ui/icon';
+import { Icon, type IconName } from '@/components/ui/icon';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Radius, Spacing } from '@/constants/theme';
 import { useHabits } from '@/context/habits';
-import { usePreferences } from '@/context/preferences';
-import { isPausedDay, weekSummary } from '@/data/gentle';
+import { usePreferences, type GridExtra } from '@/context/preferences';
+import { habitWeekRow, isPausedDay, weekSummary, type WeekSummary } from '@/data/gentle';
 import { HISTORY_DAYS } from '@/data/habits';
 import { useTheme } from '@/hooks/use-theme';
 import { readableOn } from '@/utils/color';
-import { addDays, formatLongDate, startOfDay, startOfWeek, toDayKey } from '@/utils/date';
+import {
+  addDays,
+  formatLongDate,
+  fromDayKey,
+  startOfDay,
+  startOfWeek,
+  toDayKey,
+} from '@/utils/date';
 import { softSuccess } from '@/utils/haptics';
 
 type Range = 'week' | 'month' | 'year';
@@ -39,6 +46,33 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /** How many weeks the Week view shows: this week and the three before it. Finite on purpose. */
 const WEEK_BLOCKS = 4;
 
+/** New users get a simple grid (Week view only) for this many days after setup. */
+const SIMPLE_DAYS = 14;
+
+/** Each grid extra gets one short line, shown once, the first time it happens. */
+const EXTRA_INTROS: Record<GridExtra, { icon: IconName; text: string }> = {
+  rest: {
+    icon: { ios: 'moon', android: 'bedtime', web: 'bedtime' },
+    text: 'Rest days count. Nothing is lost.',
+  },
+  seal: {
+    icon: { ios: 'checkmark.seal', android: 'verified', web: 'verified' },
+    text: 'A week that meets its target gets a seal.',
+  },
+  snow: {
+    icon: { ios: 'snowflake', android: 'ac_unit', web: 'ac_unit' },
+    text: 'Snow marks Hibernation days. They’re left out of your target.',
+  },
+};
+
+/** The first day of the simple grid, while it lasts; null once it's over (or for older installs). */
+function useSimpleSince(today: Date): Date | null {
+  const { firstUsedOn } = usePreferences();
+  if (!firstUsedOn) return null;
+  const start = fromDayKey(firstUsedOn);
+  return today < addDays(start, SIMPLE_DAYS) ? start : null;
+}
+
 function openDay(date: Date) {
   router.push({ pathname: '/day/[date]', params: { date: toDayKey(date) } });
 }
@@ -47,17 +81,23 @@ function openDay(date: Date) {
  * Habit history with a Week / Month / Year switch, opening on Week. Week shows the last
  * four weeks as blocks, one row per habit, with sealed weeks stitched in amber. Month and
  * Year show every day and the "Days you showed up" count, which never goes down.
+ *
+ * For the first two weeks after setup it stays simple: Week view only, just the weeks
+ * since the start, and no switch. Rest days, seals and snow appear only once they happen.
  */
 export function HabitCalendar() {
   const [range, setRange] = useState<Range>('week');
   const [width, setWidth] = useState(0);
   const today = startOfDay(new Date());
+  const simpleSince = useSimpleSince(today);
 
-  if (range === 'week') {
+  if (simpleSince || range === 'week') {
     return (
       <View style={styles.container}>
-        <SegmentedControl options={RANGES} value={range} onChange={setRange} />
-        <WeekList today={today} />
+        {simpleSince ? null : (
+          <SegmentedControl options={RANGES} value={range} onChange={setRange} />
+        )}
+        <WeekList today={today} since={simpleSince} />
       </View>
     );
   }
@@ -86,13 +126,14 @@ export function HabitCalendar() {
  * The four week blocks, newest first. The first time a week shows up sealed, its stitches
  * draw in once with one soft haptic; after that it stays still.
  */
-function WeekList({ today }: { today: Date }) {
+function WeekList({ today, since }: { today: Date; since: Date | null }) {
   const { ledger, weeklyTarget, restDaysPerWeek } = useHabits();
   const { showWeekSeals, celebratedSeals, setCelebratedSeals } = usePreferences();
   const thisMonday = startOfWeek(today);
+  const firstMonday = since ? startOfWeek(since) : null;
   const weeks = Array.from({ length: WEEK_BLOCKS }, (_, index) =>
     weekSummary(ledger, addDays(thisMonday, -7 * index), weeklyTarget, restDaysPerWeek)
-  );
+  ).filter((week) => !firstMonday || week.monday >= firstMonday);
 
   const fresh = showWeekSeals
     ? weeks
@@ -114,6 +155,7 @@ function WeekList({ today }: { today: Date }) {
 
   return (
     <View style={styles.weeks}>
+      <ExtraIntros weeks={weeks} />
       {weeks.map((week) => {
         const key = toDayKey(week.monday);
         return (
@@ -124,6 +166,52 @@ function WeekList({ today }: { today: Date }) {
           />
         );
       })}
+    </View>
+  );
+}
+
+/**
+ * One short line for each grid extra the first time it appears (rest day, sealed week,
+ * snow), for people who started with the quiz. Each line shows during that one visit only.
+ */
+function ExtraIntros({ weeks }: { weeks: WeekSummary[] }) {
+  const { habits, ledger, startedOn } = useHabits();
+  const { firstUsedOn, seenExtras, setSeenExtras, showWeekSeals } = usePreferences();
+  // What had been introduced when this visit started: lines shown now stay for the visit.
+  const [seenBefore] = useState(seenExtras);
+
+  const present = new Set<GridExtra>();
+  for (const week of weeks) {
+    if (showWeekSeals && week.sealed) present.add('seal');
+    for (const habit of habits) {
+      const row = habitWeekRow(ledger, habit, week.monday, startedOn[habit.id]);
+      if (row.cells.some((cell) => cell.state === 'rest')) present.add('rest');
+      if (row.cells.some((cell) => cell.state === 'paused')) present.add('snow');
+    }
+  }
+  const order: GridExtra[] = ['rest', 'seal', 'snow'];
+  const appeared = firstUsedOn ? order.filter((extra) => present.has(extra)) : [];
+  const fresh = appeared.filter((extra) => !seenExtras.includes(extra));
+  const freshKey = fresh.join(',');
+
+  useEffect(() => {
+    if (!freshKey) return;
+    setSeenExtras([...seenExtras, ...(freshKey.split(',') as GridExtra[])]);
+  }, [freshKey, seenExtras, setSeenExtras]);
+
+  const lines = appeared.filter((extra) => !seenBefore.includes(extra));
+  if (lines.length === 0) return null;
+
+  return (
+    <View style={styles.intros}>
+      {lines.map((extra) => (
+        <View key={extra} style={styles.intro}>
+          <Icon name={EXTRA_INTROS[extra].icon} size={18} color="textSecondary" />
+          <ThemedText type="footnote" themeColor="textSecondary" style={styles.introText}>
+            {EXTRA_INTROS[extra].text}
+          </ThemedText>
+        </View>
+      ))}
     </View>
   );
 }
@@ -437,6 +525,18 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.6,
+  },
+  intros: {
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
+  },
+  intro: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  introText: {
+    flex: 1,
   },
   tileMark: {
     position: 'absolute',

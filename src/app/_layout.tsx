@@ -70,11 +70,10 @@ function ThemedRoot() {
 
           <Stack.Protected guard={!onboarded} redirectTo="(tabs)">
             <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
-            <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
           </Stack.Protected>
 
-          {/* First launch, and again from Settings. */}
-          <Stack.Screen name="quiz" />
+          {/* "Let's get to know you": first launch, and again from Settings. */}
+          <Stack.Screen name="quiz" options={{ gestureEnabled: false }} />
           <Stack.Screen name="add-habit" options={sheet(1)} />
           <Stack.Screen name="email-sign-in" options={sheet(0.75, 1)} />
           <Stack.Screen name="auth/callback" options={{ animation: 'fade' }} />

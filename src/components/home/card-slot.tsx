@@ -40,13 +40,14 @@ const SLIP_LINES = [
 
 /**
  * Home's one card slot. Shows the first card that applies, one at a time:
- * Hibernation > Comeback Hug > Go easy today > Slip line > Short night > the bear's greeting.
+ * Hibernation > Comeback Hug > Go easy today > Slip line > Short night (for a sleep goal) >
+ * the bear's greeting.
  * Every card except Hibernation closes with one tap, until tomorrow.
  */
 export function CardSlot() {
   const { ledger, habits, completedOn, comebackDays, showedUpDays, stats, checkIns, isGoEasy, setGoEasy, activePause, endPause } =
     useHabits();
-  const { isCardDismissed, dismissCard, pauseReasons } = usePreferences();
+  const { isCardDismissed, dismissCard, pauseReasons, quizAnswers } = usePreferences();
   const today = ledger.today;
   const dismissed = (card: HomeCard) => isCardDismissed(card, today);
   const latest = latestCheckInOn(checkIns, today);
@@ -120,7 +121,11 @@ export function CardSlot() {
     );
   }
 
-  if (isMorningAfterShortNight(new Date())) return <ShortNightCard />;
+  // The order above is fixed (CLAUDE.md). Goals only decide the tips after it: the
+  // short-night tip is for people who asked for better sleep.
+  // No goals picked (older installs, or Skip) keeps the tip; otherwise only for a sleep goal.
+  const wantsSleep = !quizAnswers?.goals.length || quizAnswers.goals.includes('sleep');
+  if (wantsSleep && isMorningAfterShortNight(new Date())) return <ShortNightCard />;
 
   return <BearGreeting done={doneToday} total={habits.length} />;
 }

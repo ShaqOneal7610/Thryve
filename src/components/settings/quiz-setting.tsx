@@ -1,57 +1,46 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { Icon } from '@/components/ui/icon';
+import { SettingsRow, SwitchRow } from '@/components/settings/settings-row';
 import { GroupedList } from '@/components/ui/list-row';
-import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { useHabits } from '@/context/habits';
+import { usePreferences } from '@/context/preferences';
+import { emptyAnswers } from '@/data/quiz';
 
-/** A quiet way back into the habit quiz. Retaking only adds habits; it never removes any. */
+/**
+ * Habits in Settings: retake "Let's get to know you" (it updates the setup and never touches
+ * history), and the faith study switch for anyone who said "Maybe later" or "Yes".
+ */
 export function QuizSetting() {
-  const theme = useTheme();
+  const { quizAnswers, setQuizAnswers } = usePreferences();
+  const { setHabitActive } = useHabits();
+  const faith = quizAnswers?.faith;
 
-  return (
-    <GroupedList>
-      {[
-        <Pressable
-          key="quiz"
-          accessibilityRole="button"
-          onPress={() => router.push('/quiz')}
-          style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.surfaceMuted }]}>
-          <Icon
-            name={{ ios: 'list.bullet.clipboard', android: 'checklist', web: 'checklist' }}
-            size={22}
-            color="textSecondary"
-          />
-          <View style={styles.text}>
-            <ThemedText type="callout">Retake the habit quiz</ThemedText>
-            <ThemedText type="footnote" themeColor="textTertiary">
-              Eight quick questions, a few habits to try
-            </ThemedText>
-          </View>
-          <Icon
-            name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
-            size={16}
-            color="textTertiary"
-          />
-        </Pressable>,
-      ]}
-    </GroupedList>
-  );
+  const rows = [
+    <SettingsRow
+      key="quiz"
+      icon={{ ios: 'list.bullet.clipboard', android: 'checklist', web: 'checklist' }}
+      title="Retake the quiz"
+      detail="Seven quick questions. Your history stays."
+      onPress={() => router.push('/quiz')}
+    />,
+  ];
+
+  if (faith === 'yes' || faith === 'later') {
+    rows.push(
+      <SwitchRow
+        key="faith"
+        icon={{ ios: 'book', android: 'auto_stories', web: 'auto_stories' }}
+        title="Faith study"
+        detail="Adds a short daily faith reading habit to Today"
+        value={faith === 'yes'}
+        onValueChange={(on) => {
+          setQuizAnswers({ ...emptyAnswers, ...quizAnswers, faith: on ? 'yes' : 'later' });
+          // On adds it to Today; off takes it out. Its history stays either way.
+          setHabitActive('faith', on);
+        }}
+      />
+    );
+  }
+
+  return <GroupedList>{rows}</GroupedList>;
 }
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    minHeight: 64,
-  },
-  text: {
-    flex: 1,
-    gap: Spacing.xxs,
-  },
-});
