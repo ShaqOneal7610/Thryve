@@ -13,6 +13,7 @@ import { DaysShowedUpCard } from '@/components/grid/days-showed-up-card';
 import { WeekBlock } from '@/components/grid/week-block';
 import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/card';
+import { Icon } from '@/components/ui/icon';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Radius, Spacing } from '@/constants/theme';
 import { useHabits } from '@/context/habits';
@@ -128,6 +129,7 @@ function WeekList({ today }: { today: Date }) {
 }
 
 function MonthView({ today, width }: { today: Date; width: number }) {
+  const { ledger, weeklyTarget, restDaysPerWeek } = useHabits();
   const gap = Spacing.xs + 2;
   const size = Math.floor((width - gap * 6) / 7);
   const first = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -151,23 +153,70 @@ function MonthView({ today, width }: { today: Date; width: number }) {
           </ThemedText>
         ))}
       </View>
-      {Array.from({ length: weeks }, (_, week) => (
-        <View key={week} style={[styles.row, { gap }]}>
-          {Array.from({ length: 7 }, (_, day) => {
-            const date = addDays(gridStart, week * 7 + day);
-            if (date.getMonth() !== today.getMonth()) {
-              return <View key={day} style={{ width: size, height: size }} />;
-            }
-            return <DayTile key={day} date={date} today={today} size={size} />;
-          })}
-        </View>
-      ))}
+      {Array.from({ length: weeks }, (_, week) => {
+        // The same rest days as the Week view: up to two open past days a week.
+        const summary = weekSummary(
+          ledger,
+          addDays(gridStart, week * 7),
+          weeklyTarget,
+          restDaysPerWeek
+        );
+        return (
+          <View key={week} style={[styles.row, { gap }]}>
+            {Array.from({ length: 7 }, (_, day) => {
+              const date = addDays(gridStart, week * 7 + day);
+              if (date.getMonth() !== today.getMonth()) {
+                return <View key={day} style={{ width: size, height: size }} />;
+              }
+              return (
+                <DayTile
+                  key={day}
+                  date={date}
+                  today={today}
+                  size={size}
+                  mark={markFor(summary.days[day]?.state)}
+                />
+              );
+            })}
+          </View>
+        );
+      })}
     </View>
   );
 }
 
+/** Days that count without a tick get the same mark as in the Week view. */
+type DayMark = 'rest' | 'repaired' | null;
+
+const markFor = (state: string | undefined): DayMark =>
+  state === 'rest' || state === 'repaired' ? state : null;
+
+const MARKS = {
+  rest: {
+    icon: { ios: 'moon', android: 'bedtime', web: 'bedtime' },
+    color: 'textSecondary',
+    label: 'rest day, counts as done',
+  },
+  repaired: {
+    icon: { ios: 'checkmark', android: 'check', web: 'check' },
+    color: 'accentText',
+    label: 'repaired, counts',
+  },
+} as const;
+
 /** A labelled, tappable day tile for the week and month views. */
-function DayTile({ date, today, size }: { date: Date; today: Date; size: number }) {
+function DayTile({
+  date,
+  today,
+  size,
+  mark,
+}: {
+  date: Date;
+  today: Date;
+  size: number;
+  /** A rest day (moon) or repaired day (check): filled calmly, like the Week view. Counts as done. */
+  mark: DayMark;
+}) {
   const theme = useTheme();
   const { levelOn, completedOn, habits, pauses } = useHabits();
   const key = toDayKey(date);
@@ -176,7 +225,14 @@ function DayTile({ date, today, size }: { date: Date; today: Date; size: number 
   const level = isFuture ? 0 : levelOn(key);
   // A paused (Hibernation) day with nothing logged shows as soft snow.
   const paused = !isFuture && level === 0 && isPausedDay(pauses, key);
-  const fill = paused ? theme.snowFill : theme.habitLevels[level];
+  const shown = !isFuture && !paused && level === 0 ? mark : null;
+  const fill = paused
+    ? theme.snowFill
+    : shown === 'rest'
+      ? theme.restFill
+      : shown === 'repaired'
+        ? theme.accentSoft
+        : theme.habitLevels[level];
 
   const tile = (
     <View
@@ -192,9 +248,20 @@ function DayTile({ date, today, size }: { date: Date; today: Date; size: number 
       ]}>
       <ThemedText
         type="footnote"
-        style={{ color: isFuture ? theme.textTertiary : readableOn(fill, theme.text, theme.onAccent) }}>
+        style={{
+          color: isFuture ? theme.textTertiary : readableOn(fill, theme.text, theme.onAccent, theme.surface),
+        }}>
         {date.getDate()}
       </ThemedText>
+      {shown ? (
+        // In the corner, so it never crowds the date at large text sizes.
+        <Icon
+          name={MARKS[shown].icon}
+          size={Math.max(10, Math.round(size * 0.26))}
+          color={MARKS[shown].color}
+          style={styles.tileMark}
+        />
+      ) : null}
     </View>
   );
 
@@ -206,7 +273,9 @@ function DayTile({ date, today, size }: { date: Date; today: Date; size: number 
       accessibilityLabel={
         paused
           ? `${formatLongDate(date)}: hibernating`
-          : `${formatLongDate(date)}: ${completedOn(key).length} of ${habits.length} habits`
+          : shown
+            ? `${formatLongDate(date)}: ${MARKS[shown].label}`
+            : `${formatLongDate(date)}: ${completedOn(key).length} of ${habits.length} habits`
       }
       accessibilityHint="Opens this day"
       onPress={() => openDay(date)}
@@ -369,6 +438,11 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.6,
   },
+  tileMark: {
+    position: 'absolute',
+    right: 4,
+    bottom: 4,
+  },
   months: {
     height: 18,
   },
@@ -383,8 +457,10 @@ const styles = StyleSheet.create({
   },
   footer: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: Spacing.sm,
     marginTop: Spacing.lg,
   },
   legend: {

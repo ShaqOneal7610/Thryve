@@ -1,6 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 
 import { SealStitch } from '@/components/grid/seal-stitch';
 import { DaySquare, SQUARE_LABELS } from '@/components/habits/day-square';
@@ -42,10 +48,13 @@ export function WeekBlock({ week, stitchIn }: WeekBlockProps) {
   const { habits, ledger, startedOn } = useHabits();
   const { showWeekSeals, pauseReasons } = usePreferences();
   const [width, setWidth] = useState(0);
+  // At large text sizes the habit name sits above its squares instead of beside them, so it
+  // gets the full width (two lines, then an ellipsis) and the squares keep their size.
+  const stacked = useWindowDimensions().fontScale >= 1.3;
 
   const sealed = showWeekSeals && week.sealed;
   const mondayKey = toDayKey(week.monday);
-  const labelWidth = Math.max(72, Math.round(width * 0.27));
+  const labelWidth = stacked ? 0 : Math.max(72, Math.round(width * 0.27));
   const square = Math.min(
     MAX_SQUARE,
     Math.floor((width - labelWidth - SQUARE_GAP * 6) / 7)
@@ -84,7 +93,7 @@ export function WeekBlock({ week, stitchIn }: WeekBlockProps) {
           {width > 0 && square > 0 ? (
             <View style={styles.rows}>
               <View style={styles.row} importantForAccessibility="no-hide-descendants">
-                <View style={{ width: labelWidth }} />
+                {stacked ? null : <View style={{ width: labelWidth }} />}
                 <View style={[styles.squares, { gap: SQUARE_GAP }]}>
                   {WEEKDAYS.map((letter, index) => (
                     <ThemedText
@@ -105,23 +114,29 @@ export function WeekBlock({ week, stitchIn }: WeekBlockProps) {
               ) : null}
 
               {rows.map((row) => (
-                <View key={row.habit.id} style={styles.row}>
+                <View key={row.habit.id} style={stacked ? styles.stackedRow : styles.row}>
                   <Pressable
                     accessibilityRole="link"
+                    // The full name, even when the label is cut short at large text sizes.
+                    accessibilityLabel={row.habit.title}
                     accessibilityHint="Opens this habit"
                     onPress={() =>
                       router.push({ pathname: '/habit/[id]', params: { id: row.habit.id } })
                     }
                     style={({ pressed }) => [
                       styles.label,
-                      { width: labelWidth },
+                      !stacked && { width: labelWidth },
                       pressed && styles.pressed,
                     ]}>
-                    <ThemedText type="subhead" themeColor="textSecondary" numberOfLines={2}>
+                    <ThemedText
+                      type="subhead"
+                      themeColor="textSecondary"
+                      numberOfLines={2}
+                      ellipsizeMode="tail">
                       {row.habit.title}
                     </ThemedText>
                   </Pressable>
-                  <View style={[styles.squares, { gap: SQUARE_GAP }]}>
+                  <View style={[styles.squares, { gap: SQUARE_GAP }, stacked && styles.squaresStacked]}>
                     {row.cells.map((cell) => {
                       const date = fromDayKey(cell.key);
                       const label = `${row.habit.title}, ${formatLongDate(date)}: ${SQUARE_LABELS[cell.state]}`;
@@ -195,6 +210,12 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  stackedRow: {
+    gap: Spacing.xs,
+  },
+  squaresStacked: {
+    flex: 0,
   },
   label: {
     minHeight: 44,

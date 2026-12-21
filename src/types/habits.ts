@@ -110,4 +110,9 @@ export type HabitsSnapshot = {
   comebackDays?: DayKey[];
   /** The day each habit was first started, for "celebrate early, then go quiet". */
   startedOn?: Record<string, DayKey>;
+  /**
+   * When each habit was switched on or off, or a custom habit field was edited (ms), so a
+   * sync keeps the newest change per field. Keys come from `stampKey` in data/merge.ts.
+   */
+  updatedAt?: Record<string, number>;
 };

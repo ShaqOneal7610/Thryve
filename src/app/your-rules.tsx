@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
 
 import { NotificationPromise } from '@/components/reminders/notification-promise';
+import { MoodBackupRow } from '@/components/settings/mood-backup-row';
 import { GroupNote, SettingsRow, SwitchRow } from '@/components/settings/settings-row';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
@@ -40,7 +41,7 @@ export default function YourRulesSheet() {
   const theme = useTheme();
   const prefs = usePreferences();
   const { habits, snapshot, resetTo, activePause } = useHabits();
-  const { syncOn } = useAuth();
+  const { syncOn, moodBackupOn, deleteEverywhere } = useAuth();
   const [pickingWake, setPickingWake] = useState(false);
 
   const habitReminderOn = (id: string) => !prefs.reminderOffIds.includes(id);
@@ -53,15 +54,35 @@ export default function YourRulesSheet() {
     Share.share({ message: JSON.stringify(snapshot, null, 2) }).catch(() => {});
   };
 
-  const deleteData = () => {
+  const deleteOnPhone = () => {
     Alert.alert(
-      'Delete your data on this phone?',
-      syncOn
-        ? 'This clears your habit history and check-ins on this phone, and the copy synced to your account. Your settings stay.'
-        : 'This clears your habit history and check-ins on this phone. Your settings stay.',
+      'Delete on this phone?',
+      !syncOn
+        ? 'This clears your habits, their history and your check-ins on this phone. Your settings, like theme and reminder, stay.'
+        : moodBackupOn
+          ? 'This clears your habits, their history and your check-ins on this phone. The copy in your account stays. Your settings, like theme and reminder, stay.'
+          : 'This clears your habits, their history and your check-ins on this phone. Your habits stay in your account. Your check-ins aren’t backed up, so they’ll be gone. Your settings, like theme and reminder, stay.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Delete', style: 'destructive', onPress: () => resetTo(buildEmpty()) },
+      ]
+    );
+  };
+
+  const deleteBoth = () => {
+    Alert.alert(
+      'Delete on this phone and in your account?',
+      'This clears your habits, their history and your check-ins on this phone and in your account copy. If another phone is signed in, it puts its copy back the next time it saves a change, so delete on that phone first. Your settings, like theme and reminder, stay.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete both',
+          style: 'destructive',
+          onPress: async () => {
+            const result = await deleteEverywhere();
+            if (!result.ok && result.message) Alert.alert('Not deleted', result.message);
+          },
+        },
       ]
     );
   };
@@ -211,13 +232,31 @@ export default function YourRulesSheet() {
               detail="Your habits and mood check-ins, as a text file you share"
               onPress={exportData}
             />,
+            ...(syncOn ? [<MoodBackupRow key="moods" />] : []),
             <SettingsRow
-              key="delete"
+              key="delete-phone"
               icon={icons.delete}
-              title="Delete my data on this phone"
-              detail="Clears habit history and check-ins"
-              onPress={deleteData}
+              title="Delete on this phone"
+              detail={
+                syncOn
+                  ? 'Clears your habits and check-ins here. Your account copy stays'
+                  : 'Clears your habits and check-ins'
+              }
+              accessibilityHint="Asks before deleting"
+              onPress={deleteOnPhone}
             />,
+            ...(syncOn
+              ? [
+                  <SettingsRow
+                    key="delete-everywhere"
+                    icon={icons.delete}
+                    title="Delete everywhere"
+                    detail="Clears this phone and your account copy"
+                    accessibilityHint="Asks before deleting"
+                    onPress={deleteBoth}
+                  />,
+                ]
+              : []),
           ]}
         </GroupedList>
       </Group>

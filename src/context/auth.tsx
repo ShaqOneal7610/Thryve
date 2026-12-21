@@ -7,14 +7,22 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type PropsWithChildren,
 } from 'react';
 
 import { useHabits } from '@/context/habits';
+import { withoutMoods } from '@/data/merge';
+import { buildEmpty } from '@/data/seed';
 import { loadJson, saveJson, StorageKeys } from '@/lib/local-store';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
-import { fetchRemoteSnapshot, pushSnapshot } from '@/lib/sync';
+import {
+  deleteRemoteMoods,
+  fetchRemoteSnapshot,
+  pushSnapshot,
+  replaceRemoteSnapshot,
+} from '@/lib/sync';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -33,6 +41,13 @@ type AuthState = {
   choice: AccountChoice | null;
   /** Whether this phone's habits are synced to the account. */
   syncOn: boolean;
+  /** Whether check-ins (mood) sync too. Off unless the person turns it on. */
+  moodBackupOn: boolean;
+  turnOnMoodBackup: () => void;
+  /** Stops backing up moods and deletes the check-ins already in the account copy. */
+  turnOffMoodBackup: () => Promise<{ ok: boolean; message?: string }>;
+  /** Clears this phone and the account copy. */
+  deleteEverywhere: () => Promise<{ ok: boolean; message?: string }>;
   continueAsGuest: () => void;
   signInWithGoogle: () => Promise<SignInResult>;
   signInWithApple: () => Promise<SignInResult>;
@@ -47,7 +62,7 @@ type AuthState = {
   deleteAccount: () => Promise<{ ok: boolean; message?: string }>;
 };
 
-type SavedAccount = { choice: AccountChoice | null; syncOn: boolean };
+type SavedAccount = { choice: AccountChoice | null; syncOn: boolean; moodBackupOn?: boolean };
 
 const AuthContext = createContext<AuthState | null>(null);
 
@@ -66,10 +81,11 @@ const handledCodes = new Set<string>();
  * the phone. Signing in later offers to sync; nothing on the phone is ever wiped.
  */
 export function AuthProvider({ children }: PropsWithChildren) {
-  const { snapshot, mergeIn, hydrated: habitsHydrated } = useHabits();
+  const { snapshot, mergeIn, resetTo, hydrated: habitsHydrated } = useHabits();
   const [session, setSession] = useState<Session | null>(null);
   const [choice, setChoice] = useState<AccountChoice | null>(null);
   const [syncOn, setSyncOn] = useState(false);
+  const [moodBackupOn, setMoodBackupOn] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -82,6 +98,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (saved) {
         setChoice(saved.choice);
         setSyncOn(saved.syncOn);
+        // Saves from before the switch existed uploaded check-ins whenever sync was on, so
+        // for them it starts on: it should say what's true about the account copy.
+        setMoodBackupOn(saved.moodBackupOn ?? saved.syncOn);
       }
       setSession(current);
       setHydrated(true);
@@ -94,18 +113,31 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   useEffect(() => {
-    if (hydrated) saveJson(StorageKeys.account, { choice, syncOn } satisfies SavedAccount);
-  }, [hydrated, choice, syncOn]);
+    if (hydrated) {
+      saveJson(StorageKeys.account, { choice, syncOn, moodBackupOn } satisfies SavedAccount);
+    }
+  }, [hydrated, choice, syncOn, moodBackupOn]);
+
+  // Every write to the account goes through this queue, one at a time, so a push that's
+  // still on the network can't land after a delete and bring the deleted data back.
+  const writes = useRef<Promise<unknown>>(Promise.resolve());
+  const enqueue = <T,>(job: () => Promise<T>): Promise<T> => {
+    const next = writes.current.then(job, job);
+    writes.current = next.catch(() => {});
+    return next;
+  };
 
   // While syncing, push changes to the account a moment after they happen.
   const userId = session?.user.id;
   useEffect(() => {
     if (!userId || !syncOn || !habitsHydrated) return;
     const timer = setTimeout(() => {
-      pushSnapshot(userId, snapshot).catch(() => {});
+      enqueue(() => pushSnapshot(userId, snapshot, { includeMoods: moodBackupOn })).catch(
+        () => {}
+      );
     }, 1500);
     return () => clearTimeout(timer);
-  }, [userId, syncOn, habitsHydrated, snapshot]);
+  }, [userId, syncOn, moodBackupOn, habitsHydrated, snapshot]);
 
   const value = useMemo<AuthState>(() => {
     const signedIn = (): SignInResult => {
@@ -127,8 +159,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (!user) return false;
       try {
         const remote = await fetchRemoteSnapshot(user.id);
-        const merged = remote ? mergeIn(remote) : snapshot;
-        await pushSnapshot(user.id, merged);
+        // With mood backup off, moods neither come down from the account nor go up.
+        const merged = remote ? mergeIn(moodBackupOn ? remote : withoutMoods(remote)) : snapshot;
+        await enqueue(() => pushSnapshot(user.id, merged, { includeMoods: moodBackupOn }));
         setSyncOn(true);
         return true;
       } catch {
@@ -143,6 +176,45 @@ export function AuthProvider({ children }: PropsWithChildren) {
       email: session?.user.email ?? null,
       choice,
       syncOn,
+      moodBackupOn,
+      turnOnMoodBackup: () => setMoodBackupOn(true),
+      turnOffMoodBackup: async () => {
+        if (!userId) {
+          if (!syncOn) {
+            setMoodBackupOn(false);
+            return { ok: true };
+          }
+          return {
+            ok: false,
+            message: 'Sign in again to remove your check-ins from your account.',
+          };
+        }
+        setMoodBackupOn(false);
+        try {
+          await enqueue(() => deleteRemoteMoods(userId));
+          return { ok: true };
+        } catch {
+          // Still in the account, so the switch goes back on: it should say what's true.
+          setMoodBackupOn(true);
+          return {
+            ok: false,
+            message:
+              'We couldn’t reach your account, so your check-ins are still backed up. Please try again in a moment.',
+          };
+        }
+      },
+      deleteEverywhere: async () => {
+        if (!userId) return { ok: false, message: 'You’re not signed in.' };
+        const cleared = buildEmpty();
+        try {
+          // The account copy first: if that fails, nothing on the phone is lost either.
+          await enqueue(() => replaceRemoteSnapshot(userId, cleared.snapshot));
+        } catch {
+          return { ok: false, message: 'We couldn’t reach your account. Nothing was deleted.' };
+        }
+        resetTo(cleared);
+        return { ok: true };
+      },
       continueAsGuest: () => setChoice('guest'),
       signInWithGoogle: async () => {
         if (!supabase) return notConfigured;
@@ -208,7 +280,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         return { ok: true };
       },
     };
-  }, [hydrated, session, choice, syncOn, snapshot, mergeIn]);
+  }, [hydrated, session, userId, choice, syncOn, moodBackupOn, snapshot, mergeIn, resetTo]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

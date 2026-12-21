@@ -50,6 +50,8 @@ export type Palette = {
   /** Habit grid intensity, from no activity (0) to most (4). */
   habitLevels: readonly [string, string, string, string, string];
 
+  /** A done or tiny day square, and a ticked check: at least 3:1 against the background. */
+  doneFill: string;
   /** A rest day square: filled and calm, with a moon on top. Rest counts as done. */
   restFill: string;
   /** Hibernation (paused) square: soft snow. */
@@ -90,6 +92,7 @@ export const Themes: Record<ThemeName, Palette> = {
     glow: '#8FCFA9',
     blush: '#F2B5AC',
     habitLevels: ['#E9E8E1', '#CBE6D4', '#96CFAB', '#5AAA7E', '#367F5B'],
+    doneFill: '#367F5B',
     restFill: '#DCE3EC',
     snowFill: '#E3E8EE',
     snowDot: '#717D8B',
@@ -117,6 +120,7 @@ export const Themes: Record<ThemeName, Palette> = {
     glow: '#7FD1A8',
     blush: '#C48C88',
     habitLevels: ['#262B33', '#24443A', '#2F6B52', '#4F9E78', '#7FD1A8'],
+    doneFill: '#7FD1A8',
     restFill: '#2A3542',
     snowFill: '#36414E',
     snowDot: '#DCE4EC',
@@ -143,7 +147,8 @@ export const Themes: Record<ThemeName, Palette> = {
     onAccent: '#3B2A20',
     glow: '#F2BE78',
     blush: '#EFA48D',
-    habitLevels: ['#F1E3D5', '#F4D4A8', '#E8B46E', '#D4913A', '#A86A22'],
+    habitLevels: ['#F1E3D5', '#F4D4A8', '#E8B46E', '#D4913A', '#99601E'],
+    doneFill: '#B5782A',
     restFill: '#E9DCCF',
     snowFill: '#ECE5DE',
     snowDot: '#8A7868',

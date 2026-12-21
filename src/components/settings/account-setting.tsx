@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { MoodBackupRow } from '@/components/settings/mood-backup-row';
 import { ThemedText } from '@/components/themed-text';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { GroupedList } from '@/components/ui/list-row';
@@ -91,7 +92,7 @@ export function AccountSetting() {
           detail={syncOn ? 'Your habits sync to this account' : 'Habits stay on this phone only'}
         />,
         ...(syncOn
-          ? []
+          ? [<MoodBackupRow key="moods" />]
           : [
               <Row
                 key="sync"

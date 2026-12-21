@@ -39,7 +39,7 @@ export const SQUARE_LABELS: Record<SquareState, string> = {
 type DaySquareProps = {
   state: SquareState;
   size: number;
-  /** Optional fill for done squares (e.g. a grid intensity level). Defaults to the accent. */
+  /** Optional fill for done squares (e.g. a grid intensity level). Defaults to `doneFill`. */
   fill?: string;
   /** Round instead of rounded-square (the Home week strip uses dots). */
   round?: boolean;
@@ -55,10 +55,10 @@ export function DaySquare({ state, size, fill, round, style }: DaySquareProps) {
 
   switch (state) {
     case 'done':
-      return <View style={[styles.box, base, { backgroundColor: fill ?? theme.accent }, style]} />;
+      return <View style={[styles.box, base, { backgroundColor: fill ?? theme.doneFill }, style]} />;
     case 'tiny':
       return (
-        <View style={[styles.box, base, { backgroundColor: fill ?? theme.accent }, style]}>
+        <View style={[styles.box, base, { backgroundColor: fill ?? theme.doneFill }, style]}>
           <View
             style={[
               styles.dot,

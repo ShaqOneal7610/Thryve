@@ -18,7 +18,7 @@ import {
   DEFAULT_WEEKLY_TARGET,
   habitLibrary,
 } from '@/data/habits';
-import { mergeSnapshots } from '@/data/merge';
+import { mergeSnapshots, stampKey } from '@/data/merge';
 import { buildEmpty, buildSeed, SEED_ON_FIRST_LAUNCH, type Seed } from '@/data/seed';
 import { loadJson, saveJson, StorageKeys } from '@/lib/local-store';
 import type {
@@ -161,6 +161,7 @@ function withDefaults(snapshot: HabitsSnapshot): Required<HabitsSnapshot> {
     pauses: [],
     comebackDays: [],
     startedOn: {},
+    updatedAt: {},
     ...snapshot,
     showedUpDays,
   } as Required<HabitsSnapshot>;
@@ -334,6 +335,13 @@ export function HabitsProvider({ children }: PropsWithChildren) {
       return startedOn;
     };
     const pause = currentPause(data.pauses, today);
+    /** Marks habits as switched on or off now, so a sync keeps the newest choice. */
+    const stampActive = (current: Required<HabitsSnapshot>, ids: string[]) => {
+      const at = Date.now();
+      const updatedAt = { ...current.updatedAt };
+      for (const id of ids) updatedAt[stampKey.active(id)] = at;
+      return updatedAt;
+    };
 
     return {
       hydrated,
@@ -357,10 +365,22 @@ export function HabitsProvider({ children }: PropsWithChildren) {
               ? [...current.activeIds, habitId]
               : current.activeIds.filter((id) => id !== habitId),
             startedOn: active ? startOn(current, [habitId]) : current.startedOn,
+            updatedAt: stampActive(current, [habitId]),
           };
         }),
       setActiveHabits: (ids) =>
-        setData((current) => ({ ...current, activeIds: ids, startedOn: startOn(current, ids) })),
+        setData((current) => {
+          const changed = [
+            ...ids.filter((id) => !current.activeIds.includes(id)),
+            ...current.activeIds.filter((id) => !ids.includes(id)),
+          ];
+          return {
+            ...current,
+            activeIds: ids,
+            startedOn: startOn(current, ids),
+            updatedAt: stampActive(current, changed),
+          };
+        }),
       addCustomHabit: (habit) => {
         const id = `custom-${Date.now()}`;
         const made: Habit = {
@@ -380,6 +400,7 @@ export function HabitsProvider({ children }: PropsWithChildren) {
           customHabits: [...current.customHabits, made],
           activeIds: [...current.activeIds, id],
           startedOn: { ...current.startedOn, [id]: today },
+          updatedAt: stampActive(current, [id]),
         }));
         return id;
       },
@@ -470,8 +491,9 @@ export function HabitsProvider({ children }: PropsWithChildren) {
           pauses: current.pauses.flatMap((item) => {
             if (item.end && item.end < today) return [item];
             if (item.start > today) return [item];
-            // Started today and woken today: nothing was paused after all.
-            if (item.start >= today) return [];
+            // Started and woken today: nothing was paused after all. Kept, ending before it
+            // starts, so a sync can't bring the open pause back from another phone.
+            if (item.start >= today) return [{ ...item, end: shiftDay(item.start, -1) }];
             return [{ ...item, end: shiftDay(today, -1) }];
           }),
         })),

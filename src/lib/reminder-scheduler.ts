@@ -27,6 +27,7 @@ export const REMINDER_TITLE = 'Thryve';
 export const QUIET_AFTER_GAP_DAYS = 3;
 
 /** Used as the start of the night only when the user hasn't chosen a bedtime yet. */
+// 23:00, not earlier, so the 22:00 "When I get into bed" reminder still has room to arrive.
 export const FALLBACK_NIGHT_START = 23 * 60;
 
 const CHANNEL_ID = 'daily-reminder';

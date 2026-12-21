@@ -213,8 +213,8 @@ function HabitRow({ habit, state, source, goEasy, showHoldHint, onToggle, onTiny
           </Animated.View>
         ) : null}
       </View>
-      <View style={[styles.checkRing, { borderColor: done ? theme.accent : theme.controlBorder }]}>
-        <Animated.View style={[styles.checkFill, { backgroundColor: theme.accent }, checkStyle]}>
+      <View style={[styles.checkRing, { borderColor: done ? theme.doneFill : theme.controlBorder }]}>
+        <Animated.View style={[styles.checkFill, { backgroundColor: theme.doneFill }, checkStyle]}>
           <Icon
             name={{ ios: 'checkmark', android: 'check', web: 'check' }}
             size={16}
