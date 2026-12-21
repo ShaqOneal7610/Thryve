@@ -68,6 +68,8 @@ function ThemedRoot() {
             <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
           </Stack.Protected>
 
+          {/* First launch, and again from Settings. */}
+          <Stack.Screen name="quiz" />
           <Stack.Screen name="email-sign-in" options={sheet(0.75, 1)} />
           <Stack.Screen name="auth/callback" options={{ animation: 'fade' }} />
         </Stack>
