@@ -3,21 +3,23 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type PropsWithChildren,
 } from 'react';
+import { AppState } from 'react-native';
 
-import { buildPlaceholderActivity, movementActivity } from '@/data/activity';
-import { buildPlaceholderCheckIns } from '@/data/check-ins';
-import {
-  buildPlaceholderLog,
-  defaultHabitIds,
-  habitLibrary,
-  REST_WEEKDAY,
-  WEEKLY_TARGET,
-} from '@/data/habits';
 import type { IconName } from '@/components/ui/icon';
+import { movementActivity } from '@/data/activity';
+import { currentPause, isComebackDay, type Ledger } from '@/data/gentle';
+import {
+  customHabitIcons,
+  DEFAULT_REST_DAYS,
+  DEFAULT_WEEKLY_TARGET,
+  habitLibrary,
+} from '@/data/habits';
 import { mergeSnapshots } from '@/data/merge';
+import { buildEmpty, buildSeed, SEED_ON_FIRST_LAUNCH, type Seed } from '@/data/seed';
 import { loadJson, saveJson, StorageKeys } from '@/lib/local-store';
 import type {
   Activity,
@@ -28,8 +30,28 @@ import type {
   HabitLog,
   HabitsSnapshot,
   Mood,
+  Pause,
+  Stats,
 } from '@/types/habits';
-import type { DayKey } from '@/utils/date';
+import { shiftDay, toDayKey, type DayKey } from '@/utils/date';
+
+/** What a tick did, so the screen can respond (a haptic, the Comeback Hug). */
+export type TickResult = {
+  /** The habit is now logged that day (false when the tick was undone). */
+  logged: boolean;
+  kind: 'done' | 'tiny' | null;
+  /** This tick was the first one after a gap: a comeback. */
+  comeback: boolean;
+};
+
+export type NewHabit = {
+  title: string;
+  cue: string;
+  tinyAction: string;
+  weeklyTarget?: number;
+  restDaysPerWeek?: number;
+  icon?: IconName;
+};
 
 type HabitsState = {
   /** The good habits the user is building, in library order. */
@@ -40,27 +62,37 @@ type HabitsState = {
   setHabitActive: (habitId: string, active: boolean) => void;
   /** Replaces the whole set, e.g. after the onboarding quiz. */
   setActiveHabits: (habitIds: string[]) => void;
-  addCustomHabit: (title: string, icon: IconName) => void;
-  /** Every completed habit by day: ticked by hand or filled in from activity. */
+  /** Makes a habit from the If-Then Builder and starts it. Returns its id. */
+  addCustomHabit: (habit: NewHabit) => string;
+
+  /** Every logged habit by day: done in full or done tiny. */
   log: HabitLog;
+  /** Habits logged that day, in full or tiny. Everything that "counts". */
   completedOn: (day: DayKey) => string[];
+  /** Habits done as their tiny version that day. */
+  tinyOn: (day: DayKey) => string[];
   /** Habits filled in automatically that day, with the activity that filled them. */
   autoDoneOn: (day: DayKey) => Record<string, Activity>;
   /** Placeholder activity (walks, workouts) for a day. */
   activityOn: (day: DayKey) => Activity[];
   levelOn: (day: DayKey) => ActivityLevel;
-  /** Ticks a habit by hand. Does nothing for a habit already filled in automatically. */
-  toggleHabit: (day: DayKey, habitId: string) => void;
+  /**
+   * Tap: ticks a habit done, or undoes it. On a Go easy day a tick counts as tiny.
+   * Does nothing for a habit already filled in automatically.
+   */
+  toggleHabit: (day: DayKey, habitId: string) => TickResult;
+  /** Long-press: logs the tiny version, which fills the square fully. */
+  markTiny: (day: DayKey, habitId: string) => TickResult;
   /** Marks a habit done (never undoes it), e.g. when a breathing reset finishes. */
   markDone: (day: DayKey, habitId: string) => void;
   /** Wins per habit from `from` to `to` (day keys, inclusive), active habits only. */
   winsBetween: (from: DayKey, to: DayKey) => { habit: Habit; count: number }[];
 
-  /** Active days the user aims for each week (out of 7). */
+  /** Days a week to show up across all habits (out of 7). */
   weeklyTarget: number;
-  /** Planned rest day as a JS weekday (0 = Sunday). Never asks to be repaired. */
-  restWeekday: number;
-  /** Open days the user chose to repair; they count toward the week. */
+  /** Rest days a week that count as done. */
+  restDaysPerWeek: number;
+  /** Open days the user chose to repair; they count toward the week. Always free. */
   repaired: DayKey[];
   repairDay: (day: DayKey) => void;
 
@@ -68,6 +100,32 @@ type HabitsState = {
   checkIns: CheckIn[];
   checkInsOn: (day: DayKey) => CheckIn[];
   addCheckIn: (entry: { day: DayKey; mood: Mood; words: string[] }) => void;
+
+  /** Rough Day Mode: every habit switches to its tiny version that day. */
+  isGoEasy: (day: DayKey) => boolean;
+  setGoEasy: (day: DayKey, on: boolean) => void;
+
+  /** Hibernation. Free, no time limit. */
+  pauses: Pause[];
+  /** The pause covering today, while the bear is asleep. */
+  activePause: Pause | undefined;
+  /** Starts Hibernation today. Returns the pause id (for the private reason). */
+  startPause: () => string;
+  /** "Wake the bear": ends Hibernation. Today is no longer paused. */
+  endPause: () => void;
+
+  /** Counts that only ever go up. */
+  stats: Stats;
+  showedUpDays: DayKey[];
+  comebackDays: DayKey[];
+  /** When each habit was started. */
+  startedOn: Record<string, DayKey>;
+
+  /** A read-only view of the log for the gentle-reward rules in `@/data/gentle`. */
+  ledger: Ledger;
+
+  /** Replaces everything on this phone, e.g. "Load sample history" or "Delete my data". */
+  resetTo: (seed: Seed) => void;
 
   /** True once saved habits have been read from the phone. */
   hydrated: boolean;
@@ -86,127 +144,268 @@ export function levelFor(done: number, total: number): ActivityLevel {
 }
 
 /**
- * Habit tracking state, shared by Home, the grid and the day sheet. Saved on the phone;
- * the first launch starts from placeholder history.
+ * Fills in fields older saves (and older synced rows) don't have. A save from before
+ * "Days you showed up" existed gets the count rebuilt from its ticks, so it never starts at 0.
+ */
+function withDefaults(snapshot: HabitsSnapshot): Required<HabitsSnapshot> {
+  const ticked = (log: HabitLog | undefined) =>
+    Object.entries(log ?? {})
+      .filter(([, ids]) => ids.length > 0)
+      .map(([day]) => day);
+  const showedUpDays =
+    snapshot.showedUpDays ??
+    [...new Set([...ticked(snapshot.manualLog), ...ticked(snapshot.tinyLog)])].sort();
+  return {
+    tinyLog: {},
+    goEasyDays: [],
+    pauses: [],
+    comebackDays: [],
+    startedOn: {},
+    ...snapshot,
+    showedUpDays,
+  } as Required<HabitsSnapshot>;
+}
+
+/** Today's day key, kept current across midnight and when the app comes back to the front. */
+function useToday(): DayKey {
+  const [today, setToday] = useState(() => toDayKey(new Date()));
+  useEffect(() => {
+    const refresh = () => setToday(toDayKey(new Date()));
+    let timer: ReturnType<typeof setTimeout>;
+    const scheduleMidnight = () => {
+      const now = new Date();
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 5);
+      timer = setTimeout(() => {
+        refresh();
+        scheduleMidnight();
+      }, midnight.getTime() - now.getTime());
+    };
+    scheduleMidnight();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    return () => {
+      clearTimeout(timer);
+      subscription.remove();
+    };
+  }, []);
+  return today;
+}
+
+const addTo = (log: HabitLog, day: DayKey, id: string): HabitLog => {
+  const ids = log[day] ?? [];
+  return ids.includes(id) ? log : { ...log, [day]: [...ids, id] };
+};
+const removeFrom = (log: HabitLog, day: DayKey, id: string): HabitLog => {
+  const ids = log[day] ?? [];
+  return ids.includes(id) ? { ...log, [day]: ids.filter((item) => item !== id) } : log;
+};
+
+/**
+ * Habit tracking state, shared by Home, the grid, the day sheet and Habit detail. Saved on
+ * the phone. In development the first launch starts from the seed history.
  */
 export function HabitsProvider({ children }: PropsWithChildren) {
-  const [activeIds, setActiveIds] = useState<string[]>(defaultHabitIds);
-  const [customHabits, setCustomHabits] = useState<Habit[]>([]);
-  const [initial] = useState(() => {
-    const placeholder = buildPlaceholderLog(defaultHabitIds);
-    const activity = buildPlaceholderActivity(placeholder);
-    // Automatic habits come from activity, so the hand-ticked log leaves them out.
-    const autoIds = habitLibrary.filter((habit) => habit.auto).map((habit) => habit.id);
-    const manual: HabitLog = {};
-    for (const [day, ids] of Object.entries(placeholder)) {
-      manual[day] = ids.filter((id) => !autoIds.includes(id));
-    }
-    return { manual, activity };
-  });
-  const [manualLog, setManualLog] = useState<HabitLog>(initial.manual);
-  const [activity] = useState<ActivityLog>(initial.activity);
-  const [repaired, setRepaired] = useState<DayKey[]>([]);
-  const [checkIns, setCheckIns] = useState<CheckIn[]>(() => buildPlaceholderCheckIns());
+  const [initial] = useState<Seed>(() => (SEED_ON_FIRST_LAUNCH ? buildSeed() : buildEmpty()));
+  const [data, setData] = useState<Required<HabitsSnapshot>>(() => withDefaults(initial.snapshot));
+  const [activity, setActivity] = useState<ActivityLog>(initial.activity);
   const [hydrated, setHydrated] = useState(false);
-
-  const apply = (next: HabitsSnapshot) => {
-    setActiveIds(next.activeIds);
-    setCustomHabits(next.customHabits);
-    setManualLog(next.manualLog);
-    setRepaired(next.repaired);
-    setCheckIns(next.checkIns);
-  };
+  const today = useToday();
+  const dataRef = useRef(data);
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
 
   useEffect(() => {
-    loadJson<HabitsSnapshot>(StorageKeys.habits).then((saved) => {
-      if (saved) {
-        setActiveIds(saved.activeIds);
-        setCustomHabits(saved.customHabits);
-        setManualLog(saved.manualLog);
-        setRepaired(saved.repaired);
-        setCheckIns(saved.checkIns);
-      }
+    Promise.all([
+      loadJson<HabitsSnapshot>(StorageKeys.habits),
+      loadJson<ActivityLog>(StorageKeys.activity),
+    ]).then(([saved, savedActivity]) => {
+      if (saved) setData(withDefaults(saved));
+      if (savedActivity) setActivity(savedActivity);
       setHydrated(true);
     });
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
-    const snapshot: HabitsSnapshot = { activeIds, customHabits, manualLog, repaired, checkIns };
-    saveJson(StorageKeys.habits, snapshot);
-  }, [hydrated, activeIds, customHabits, manualLog, repaired, checkIns]);
+    saveJson(StorageKeys.habits, data);
+  }, [hydrated, data]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    saveJson(StorageKeys.activity, activity);
+  }, [hydrated, activity]);
 
   const value = useMemo<HabitsState>(() => {
-    const library = [...habitLibrary, ...customHabits];
-    const habits = library.filter((habit) => activeIds.includes(habit.id));
+    const library = [...habitLibrary, ...data.customHabits];
+    const habits = library.filter((habit) => data.activeIds.includes(habit.id));
+
+    // Every automatic habit, active or not: switching one off later never takes back the
+    // days (or the week seals) it already earned.
     const autoDoneOn = (day: DayKey) => {
       const done: Record<string, Activity> = {};
-      for (const habit of habits) {
+      for (const habit of library) {
         const source = habit.auto === 'movement' ? movementActivity(activity[day]) : undefined;
         if (source) done[habit.id] = source;
       }
       return done;
     };
-    const completedOn = (day: DayKey) => {
-      const manual = manualLog[day] ?? [];
-      const auto = Object.keys(autoDoneOn(day)).filter((id) => !manual.includes(id));
+    const tinyOn = (day: DayKey) => data.tinyLog[day] ?? [];
+    /** Done in full: hand-ticked or automatic (a tiny tick takes precedence). */
+    const doneOn = (day: DayKey) => {
+      const tiny = tinyOn(day);
+      const manual = (data.manualLog[day] ?? []).filter((id) => !tiny.includes(id));
+      const auto = Object.keys(autoDoneOn(day)).filter(
+        (id) => !manual.includes(id) && !tiny.includes(id)
+      );
       return [...manual, ...auto];
     };
+    const completedOn = (day: DayKey) => [...doneOn(day), ...tinyOn(day)];
+
+    // Days filled in automatically (e.g. a walk from steps) count as days you showed up
+    // too. Activity is saved and only grows, so this count still never goes down.
+    const autoDays = Object.keys(activity).filter(
+      (day) => day <= today && Object.keys(autoDoneOn(day)).length > 0
+    );
+    const showedUpDays = [...new Set([...data.showedUpDays, ...autoDays])].sort();
+
     const log: HabitLog = {};
-    for (const day of new Set([...Object.keys(manualLog), ...Object.keys(activity)])) {
+    const days = new Set([
+      ...Object.keys(data.manualLog),
+      ...Object.keys(data.tinyLog),
+      ...Object.keys(activity),
+    ]);
+    for (const day of days) {
       const done = completedOn(day);
       if (done.length) log[day] = done;
     }
-    const snapshot: HabitsSnapshot = { activeIds, customHabits, manualLog, repaired, checkIns };
+
+    const ledger: Ledger = {
+      habits,
+      doneOn,
+      tinyOn,
+      repaired: data.repaired,
+      pauses: data.pauses,
+      today,
+    };
+
+    /** Records a fresh tick: the days-showed-up count and, if it's one, a comeback. */
+    const logTick = (day: DayKey, habitId: string, kind: 'done' | 'tiny'): TickResult => {
+      const firstToday = completedOn(day).length === 0;
+      const comeback =
+        firstToday &&
+        day === today &&
+        !data.comebackDays.includes(day) &&
+        isComebackDay(ledger, showedUpDays, day);
+      setData((current) => ({
+        ...current,
+        manualLog:
+          kind === 'done'
+            ? addTo(current.manualLog, day, habitId)
+            : removeFrom(current.manualLog, day, habitId),
+        tinyLog:
+          kind === 'tiny'
+            ? addTo(current.tinyLog, day, habitId)
+            : removeFrom(current.tinyLog, day, habitId),
+        showedUpDays: current.showedUpDays.includes(day)
+          ? current.showedUpDays
+          : [...current.showedUpDays, day].sort(),
+        comebackDays: comeback ? [...current.comebackDays, day].sort() : current.comebackDays,
+      }));
+      return { logged: true, kind, comeback };
+    };
+
+    const unlog = (day: DayKey, habitId: string): TickResult => {
+      // Undoing a tick never lowers the counts: they only go up.
+      setData((current) => ({
+        ...current,
+        manualLog: removeFrom(current.manualLog, day, habitId),
+        tinyLog: removeFrom(current.tinyLog, day, habitId),
+      }));
+      return { logged: false, kind: null, comeback: false };
+    };
+
+    const nothing: TickResult = { logged: false, kind: null, comeback: false };
+    const snapshot: HabitsSnapshot = data;
+    const startOn = (current: Required<HabitsSnapshot>, ids: string[]) => {
+      const startedOn = { ...current.startedOn };
+      for (const id of ids) if (!startedOn[id]) startedOn[id] = today;
+      return startedOn;
+    };
+    const pause = currentPause(data.pauses, today);
+
     return {
       hydrated,
       snapshot,
       mergeIn: (other) => {
-        const merged = mergeSnapshots(snapshot, other);
-        apply(merged);
-        return merged;
+        // Merge into the latest data, not this render's: a tick made while a sync was
+        // waiting on the network must survive.
+        setData((current) => withDefaults(mergeSnapshots(current, other)));
+        return mergeSnapshots(dataRef.current, other);
       },
       habits,
       library,
-      isActive: (habitId) => activeIds.includes(habitId),
+      isActive: (habitId) => data.activeIds.includes(habitId),
       setHabitActive: (habitId, active) =>
-        setActiveIds((current) =>
-          active
-            ? current.includes(habitId)
-              ? current
-              : [...current, habitId]
-            : current.filter((id) => id !== habitId)
-        ),
-      setActiveHabits: setActiveIds,
-      addCustomHabit: (title, icon) => {
+        setData((current) => {
+          const has = current.activeIds.includes(habitId);
+          if (active === has) return current;
+          return {
+            ...current,
+            activeIds: active
+              ? [...current.activeIds, habitId]
+              : current.activeIds.filter((id) => id !== habitId),
+            startedOn: active ? startOn(current, [habitId]) : current.startedOn,
+          };
+        }),
+      setActiveHabits: (ids) =>
+        setData((current) => ({ ...current, activeIds: ids, startedOn: startOn(current, ids) })),
+      addCustomHabit: (habit) => {
         const id = `custom-${Date.now()}`;
-        setCustomHabits((current) => [
+        const made: Habit = {
+          id,
+          title: habit.title,
+          detail: habit.cue,
+          cue: habit.cue,
+          tinyAction: habit.tinyAction,
+          weeklyTarget: habit.weeklyTarget ?? DEFAULT_WEEKLY_TARGET,
+          restDaysPerWeek: habit.restDaysPerWeek ?? DEFAULT_REST_DAYS,
+          icon: habit.icon ?? customHabitIcons[2],
+          stage: 'planting',
+          custom: true,
+        };
+        setData((current) => ({
           ...current,
-          { id, title, detail: 'Your own habit', icon, custom: true },
-        ]);
-        setActiveIds((current) => [...current, id]);
+          customHabits: [...current.customHabits, made],
+          activeIds: [...current.activeIds, id],
+          startedOn: { ...current.startedOn, [id]: today },
+        }));
+        return id;
       },
       log,
       completedOn,
+      tinyOn,
       autoDoneOn,
       activityOn: (day) => activity[day] ?? [],
-      levelOn: (day) => levelFor(completedOn(day).length, habits.length),
+      levelOn: (day) =>
+        levelFor(
+          completedOn(day).filter((id) => data.activeIds.includes(id)).length,
+          habits.length
+        ),
       toggleHabit: (day, habitId) => {
-        if (autoDoneOn(day)[habitId]) return;
-        setManualLog((current) => {
-          const done = current[day] ?? [];
-          const next = done.includes(habitId)
-            ? done.filter((id) => id !== habitId)
-            : [...done, habitId];
-          return { ...current, [day]: next };
-        });
+        if (autoDoneOn(day)[habitId] && !tinyOn(day).includes(habitId)) return nothing;
+        if (completedOn(day).includes(habitId)) return unlog(day, habitId);
+        return logTick(day, habitId, data.goEasyDays.includes(day) ? 'tiny' : 'done');
+      },
+      markTiny: (day, habitId) => {
+        if (tinyOn(day).includes(habitId)) return nothing;
+        if (autoDoneOn(day)[habitId]) return nothing;
+        return logTick(day, habitId, 'tiny');
       },
       markDone: (day, habitId) => {
-        if (autoDoneOn(day)[habitId]) return;
-        setManualLog((current) => {
-          const done = current[day] ?? [];
-          return done.includes(habitId) ? current : { ...current, [day]: [...done, habitId] };
-        });
+        if (autoDoneOn(day)[habitId] || completedOn(day).includes(habitId)) return;
+        logTick(day, habitId, 'done');
       },
       winsBetween: (from, to) =>
         habits
@@ -217,28 +416,80 @@ export function HabitsProvider({ children }: PropsWithChildren) {
             ).length,
           }))
           .filter((entry) => entry.count > 0),
-      weeklyTarget: WEEKLY_TARGET,
-      restWeekday: REST_WEEKDAY,
-      repaired,
+      weeklyTarget: DEFAULT_WEEKLY_TARGET,
+      restDaysPerWeek: DEFAULT_REST_DAYS,
+      repaired: data.repaired,
       repairDay: (day) =>
-        setRepaired((current) => (current.includes(day) ? current : [...current, day])),
-      checkIns,
-      checkInsOn: (day) => checkIns.filter((entry) => entry.day === day),
+        setData((current) =>
+          current.repaired.includes(day)
+            ? current
+            : { ...current, repaired: [...current.repaired, day] }
+        ),
+      checkIns: data.checkIns,
+      checkInsOn: (day) => data.checkIns.filter((entry) => entry.day === day),
       addCheckIn: ({ day, mood, words }) => {
         const now = new Date();
-        setCheckIns((current) => [
+        setData((current) => ({
           ...current,
-          {
-            id: `c${now.getTime()}`,
-            day,
-            minutes: now.getHours() * 60 + now.getMinutes(),
-            mood,
-            words,
-          },
-        ]);
+          checkIns: [
+            ...current.checkIns,
+            {
+              id: `c${now.getTime()}`,
+              day,
+              minutes: now.getHours() * 60 + now.getMinutes(),
+              mood,
+              words,
+            },
+          ],
+        }));
+      },
+      isGoEasy: (day) => data.goEasyDays.includes(day),
+      setGoEasy: (day, on) =>
+        setData((current) => ({
+          ...current,
+          goEasyDays: on
+            ? current.goEasyDays.includes(day)
+              ? current.goEasyDays
+              : [...current.goEasyDays, day]
+            : current.goEasyDays.filter((item) => item !== day),
+        })),
+      pauses: data.pauses,
+      activePause: pause,
+      startPause: () => {
+        if (pause) return pause.id;
+        const id = `pause-${Date.now()}`;
+        setData((current) => ({
+          ...current,
+          pauses: [...current.pauses, { id, start: today }],
+        }));
+        return id;
+      },
+      endPause: () =>
+        setData((current) => ({
+          ...current,
+          pauses: current.pauses.flatMap((item) => {
+            if (item.end && item.end < today) return [item];
+            if (item.start > today) return [item];
+            // Started today and woken today: nothing was paused after all.
+            if (item.start >= today) return [];
+            return [{ ...item, end: shiftDay(today, -1) }];
+          }),
+        })),
+      stats: {
+        daysShowedUp: showedUpDays.length,
+        comebacks: data.comebackDays.length,
+      },
+      showedUpDays,
+      comebackDays: data.comebackDays,
+      startedOn: data.startedOn,
+      ledger,
+      resetTo: (seed) => {
+        setData(withDefaults(seed.snapshot));
+        setActivity(seed.activity);
       },
     };
-  }, [activeIds, customHabits, manualLog, activity, repaired, checkIns, hydrated]);
+  }, [data, activity, hydrated, today]);
+
 
   return <HabitsContext.Provider value={value}>{children}</HabitsContext.Provider>;
 }

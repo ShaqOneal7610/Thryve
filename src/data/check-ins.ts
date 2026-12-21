@@ -1,9 +1,8 @@
 /**
- * Placeholder check-in options and history.
+ * Check-in options. Mood stays on the phone: never in a notification, widget or share image.
  */
 
-import type { CheckIn, Mood } from '@/types/habits';
-import { addDays, startOfDay, toDayKey } from '@/utils/date';
+import type { Mood } from '@/types/habits';
 
 export const moods: { id: Mood; label: string }[] = [
   { id: 'great', label: 'Great' },
@@ -27,13 +26,3 @@ export const feelingWords = [
   'Lonely',
   'Overwhelmed',
 ];
-
-export function buildPlaceholderCheckIns(today = new Date()): CheckIn[] {
-  const day = startOfDay(today);
-  return [
-    { id: 'c1', day: toDayKey(addDays(day, -2)), minutes: 21 * 60 + 5, mood: 'okay', words: ['Tired'] },
-    { id: 'c2', day: toDayKey(addDays(day, -1)), minutes: 8 * 60 + 20, mood: 'good', words: ['Rested'] },
-    { id: 'c3', day: toDayKey(addDays(day, -1)), minutes: 18 * 60 + 45, mood: 'mixed', words: ['Grateful', 'Stressed'] },
-    { id: 'c4', day: toDayKey(day), minutes: 8 * 60 + 40, mood: 'good', words: ['Calm'] },
-  ];
-}

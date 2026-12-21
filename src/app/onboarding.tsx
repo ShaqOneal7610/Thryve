@@ -5,23 +5,33 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Bear } from '@/components/bear/bear';
 import { AnchorPicker } from '@/components/reminders/anchor-picker';
+import { NotificationPromise } from '@/components/reminders/notification-promise';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Layout, Radius, Spacing } from '@/constants/theme';
 import { usePreferences } from '@/context/preferences';
 import { useTheme } from '@/hooks/use-theme';
+import { requestReminderPermission } from '@/lib/reminder-scheduler';
 
 /**
- * Welcome: set up the one daily reminder, anchored to something the person already does.
- * Skipping is fine; the reminder stays off and can be turned on in Settings.
+ * Welcome: set up the one daily reminder, anchored to something the person already does,
+ * with the Notification Promise shown right where permission is asked. Skipping is fine;
+ * the reminder stays off and can be turned on in Settings.
  */
 export default function OnboardingScreen() {
   const theme = useTheme();
   const { reminder, setReminder, setReminderOn, setOnboarded } = usePreferences();
   const [draft, setDraft] = useState(reminder);
 
-  const finish = (withReminder: boolean) => {
-    if (withReminder) setReminder(draft);
+  const [asking, setAsking] = useState(false);
+
+  const finish = async (withReminder: boolean) => {
+    if (withReminder) {
+      setAsking(true);
+      // The reminder stays on even if permission is declined; Settings shows how to allow it.
+      await requestReminderPermission().catch(() => false);
+      setReminder(draft);
+    }
     setReminderOn(withReminder);
     setOnboarded(true);
     router.replace('/');
@@ -39,15 +49,16 @@ export default function OnboardingScreen() {
             One gentle reminder
           </ThemedText>
           <ThemedText type="body" themeColor="textSecondary">
-            Thryve sends just one reminder a day, never more. Tie it to something you
-            already do.
+            Tie it to something you already do, so the moment itself starts to remind you.
           </ThemedText>
         </View>
 
         <AnchorPicker value={draft} onChange={setDraft} />
 
+        <NotificationPromise />
+
         <View style={styles.actions}>
-          <Button label="Continue" onPress={() => finish(true)} />
+          <Button label="Continue" disabled={asking} onPress={() => finish(true)} />
           <Button label="No reminder for now" variant="plain" onPress={() => finish(false)} />
         </View>
       </ScrollView>

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -9,15 +9,20 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 
+import { DaysShowedUpCard } from '@/components/grid/days-showed-up-card';
+import { WeekBlock } from '@/components/grid/week-block';
 import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/card';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Radius, Spacing } from '@/constants/theme';
 import { useHabits } from '@/context/habits';
+import { usePreferences } from '@/context/preferences';
+import { isPausedDay, weekSummary } from '@/data/gentle';
 import { HISTORY_DAYS } from '@/data/habits';
 import { useTheme } from '@/hooks/use-theme';
 import { readableOn } from '@/utils/color';
 import { addDays, formatLongDate, startOfDay, startOfWeek, toDayKey } from '@/utils/date';
+import { softSuccess } from '@/utils/haptics';
 
 type Range = 'week' | 'month' | 'year';
 
@@ -30,18 +35,31 @@ const RANGES: { value: Range; label: string }[] = [
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/** How many weeks the Week view shows: this week and the three before it. Finite on purpose. */
+const WEEK_BLOCKS = 4;
+
 function openDay(date: Date) {
   router.push({ pathname: '/day/[date]', params: { date: toDayKey(date) } });
 }
 
 /**
- * Habit history with a Week / Month / Year switch, opening on Week.
- * Every past day is tappable and opens that day in a sheet.
+ * Habit history with a Week / Month / Year switch, opening on Week. Week shows the last
+ * four weeks as blocks, one row per habit, with sealed weeks stitched in amber. Month and
+ * Year show every day and the "Days you showed up" count, which never goes down.
  */
 export function HabitCalendar() {
   const [range, setRange] = useState<Range>('week');
   const [width, setWidth] = useState(0);
   const today = startOfDay(new Date());
+
+  if (range === 'week') {
+    return (
+      <View style={styles.container}>
+        <SegmentedControl options={RANGES} value={range} onChange={setRange} />
+        <WeekList today={today} />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -49,9 +67,7 @@ export function HabitCalendar() {
       <Card>
         <View onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}>
           {width > 0 ? (
-            range === 'week' ? (
-              <WeekView today={today} width={width} />
-            ) : range === 'month' ? (
+            range === 'month' ? (
               <MonthView today={today} width={width} />
             ) : (
               <YearView today={today} />
@@ -60,26 +76,51 @@ export function HabitCalendar() {
         </View>
         <Footer range={range} today={today} />
       </Card>
+      <DaysShowedUpCard />
     </View>
   );
 }
 
-function WeekView({ today, width }: { today: Date; width: number }) {
-  const gap = Spacing.sm;
-  const size = Math.floor((width - gap * 6) / 7);
-  const monday = startOfWeek(today);
+/**
+ * The four week blocks, newest first. The first time a week shows up sealed, its stitches
+ * draw in once with one soft haptic; after that it stays still.
+ */
+function WeekList({ today }: { today: Date }) {
+  const { ledger, weeklyTarget, restDaysPerWeek } = useHabits();
+  const { showWeekSeals, celebratedSeals, setCelebratedSeals } = usePreferences();
+  const thisMonday = startOfWeek(today);
+  const weeks = Array.from({ length: WEEK_BLOCKS }, (_, index) =>
+    weekSummary(ledger, addDays(thisMonday, -7 * index), weeklyTarget, restDaysPerWeek)
+  );
+
+  const fresh = showWeekSeals
+    ? weeks
+        .filter((week) => week.sealed)
+        .map((week) => toDayKey(week.monday))
+        .filter((key) => !celebratedSeals.includes(key))
+    : [];
+  const freshKey = fresh.join(',');
+  // Weeks stitched in during this visit keep animating after they're saved as celebrated.
+  const [stitching, setStitching] = useState<string[]>([]);
+  const unseen = fresh.filter((key) => !stitching.includes(key));
+  if (unseen.length) setStitching([...stitching, ...unseen]);
+
+  useEffect(() => {
+    if (!freshKey) return;
+    setCelebratedSeals([...celebratedSeals, ...freshKey.split(',')]);
+    softSuccess();
+  }, [freshKey, celebratedSeals, setCelebratedSeals]);
 
   return (
-    <View style={[styles.row, { gap }]}>
-      {WEEKDAYS.map((letter, index) => {
-        const date = addDays(monday, index);
+    <View style={styles.weeks}>
+      {weeks.map((week) => {
+        const key = toDayKey(week.monday);
         return (
-          <View key={index} style={[styles.weekColumn, { width: size }]}>
-            <ThemedText type="caption" themeColor="textTertiary">
-              {letter}
-            </ThemedText>
-            <DayTile date={date} today={today} size={size} />
-          </View>
+          <WeekBlock
+            key={key}
+            week={week}
+            stitchIn={fresh.includes(key) || stitching.includes(key)}
+          />
         );
       })}
     </View>
@@ -128,12 +169,14 @@ function MonthView({ today, width }: { today: Date; width: number }) {
 /** A labelled, tappable day tile for the week and month views. */
 function DayTile({ date, today, size }: { date: Date; today: Date; size: number }) {
   const theme = useTheme();
-  const { levelOn, completedOn, habits } = useHabits();
+  const { levelOn, completedOn, habits, pauses } = useHabits();
   const key = toDayKey(date);
   const isFuture = date > today;
   const isToday = key === toDayKey(today);
   const level = isFuture ? 0 : levelOn(key);
-  const fill = theme.habitLevels[level];
+  // A paused (Hibernation) day with nothing logged shows as soft snow.
+  const paused = !isFuture && level === 0 && isPausedDay(pauses, key);
+  const fill = paused ? theme.snowFill : theme.habitLevels[level];
 
   const tile = (
     <View
@@ -160,7 +203,11 @@ function DayTile({ date, today, size }: { date: Date; today: Date; size: number 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${formatLongDate(date)}: ${completedOn(key).length} of ${habits.length} habits`}
+      accessibilityLabel={
+        paused
+          ? `${formatLongDate(date)}: hibernating`
+          : `${formatLongDate(date)}: ${completedOn(key).length} of ${habits.length} habits`
+      }
       accessibilityHint="Opens this day"
       onPress={() => openDay(date)}
       style={({ pressed }) => pressed && styles.pressed}>
@@ -180,7 +227,7 @@ const YEAR_WEEKS = Math.ceil(HISTORY_DAYS / 7);
  */
 function YearView({ today }: { today: Date }) {
   const theme = useTheme();
-  const { levelOn } = useHabits();
+  const { levelOn, pauses } = useHabits();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const gridStart = addDays(startOfWeek(today), -(YEAR_WEEKS - 1) * 7);
   const todayKey = toDayKey(today);
@@ -189,7 +236,9 @@ function YearView({ today }: { today: Date }) {
     Array.from({ length: 7 }, (_, day) => {
       const date = addDays(gridStart, week * 7 + day);
       const key = toDayKey(date);
-      return { key, date, future: date > today, level: levelOn(key) };
+      const level = levelOn(key);
+      const paused = date <= today && level === 0 && isPausedDay(pauses, key);
+      return { key, date, future: date > today, level, paused };
     })
   );
 
@@ -241,7 +290,11 @@ function YearView({ today }: { today: Date }) {
                       styles.yearCell,
                       day.future
                         ? null
-                        : { backgroundColor: theme.habitLevels[day.level] },
+                        : {
+                            backgroundColor: day.paused
+                              ? theme.snowFill
+                              : theme.habitLevels[day.level],
+                          },
                       day.key === todayKey && {
                         borderWidth: 1.5,
                         borderColor: theme.accentText,
@@ -302,9 +355,8 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
   },
-  weekColumn: {
-    alignItems: 'center',
-    gap: Spacing.sm,
+  weeks: {
+    gap: Spacing.lg,
   },
   centerText: {
     textAlign: 'center',

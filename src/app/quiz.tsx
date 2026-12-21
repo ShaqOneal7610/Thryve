@@ -13,11 +13,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
-import { GroupedList } from '@/components/ui/list-row';
+import { Card } from '@/components/ui/card';
 import { Layout, Radius, Spacing } from '@/constants/theme';
 import { useHabits } from '@/context/habits';
 import { usePreferences } from '@/context/preferences';
-import { quizQuestions, reminderFor, suggestHabits, type QuizAnswers } from '@/data/quiz';
+import { tinyFor } from '@/data/habits';
+import { quizQuestions, reminderFor, suggestStarter, type QuizAnswers } from '@/data/quiz';
 import { useTheme } from '@/hooks/use-theme';
 import { softTap } from '@/utils/haptics';
 
@@ -27,8 +28,8 @@ const ADVANCE_DELAY = 280;
 const checkIcon = { ios: 'checkmark', android: 'check', web: 'check' } as const;
 
 /**
- * The habit quiz: eight quick questions, one per screen, then a few habits to try. No score
- * and no grade; it only suggests. Reachable on first launch and again from Settings.
+ * The habit quiz: eight quick questions, one per screen, then one small habit to start with
+ * (One-Habit Start). No score and no grade; it only suggests. Reachable on first launch and again from Settings.
  */
 export default function QuizScreen() {
   const theme = useTheme();
@@ -177,23 +178,22 @@ function Question({ step, selected, onAnswer }: QuestionProps) {
 }
 
 function Results({ answers, retake }: { answers: QuizAnswers; retake: boolean }) {
-  const theme = useTheme();
   const { library, setActiveHabits, setHabitActive } = useHabits();
   const { setReminder } = usePreferences();
-  const suggestions = useMemo(() => {
-    const ids = suggestHabits(answers);
-    return ids.flatMap((id) => library.filter((habit) => habit.id === id));
+  const habit = useMemo(() => {
+    const id = suggestStarter(answers);
+    return library.find((item) => item.id === id) ?? library[0];
   }, [answers, library]);
-  const [chosen, setChosen] = useState<string[]>(() => suggestions.map((habit) => habit.id));
 
   const start = () => {
+    softTap();
     if (retake) {
       // Adds to what's already there; nothing the person built up is removed.
-      chosen.forEach((id) => setHabitActive(id, true));
+      setHabitActive(habit.id, true);
       router.back();
       return;
     }
-    setActiveHabits(chosen);
+    setActiveHabits([habit.id]);
     const reminder = reminderFor(answers);
     if (reminder) setReminder(reminder);
     router.push('/onboarding');
@@ -204,66 +204,52 @@ function Results({ answers, retake }: { answers: QuizAnswers; retake: boolean })
       <Animated.View entering={FadeIn.duration(260)} style={styles.resultsBlock}>
         <View style={styles.header}>
           <ThemedText type="largeTitle" accessibilityRole="header">
-            Habits you could try
+            A habit to start with
           </ThemedText>
           <ThemedText type="body" themeColor="textSecondary">
-            A few small ideas from your answers. Turn off any you’d rather skip.
+            One small habit is the easiest way in. You can add more later.
           </ThemedText>
         </View>
 
-        <GroupedList>
-          {suggestions.map((habit) => {
-            const on = chosen.includes(habit.id);
-            return (
-              <Pressable
-                key={habit.id}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: on }}
-                accessibilityLabel={`${habit.title}. ${habit.detail}`}
-                onPress={() => {
-                  if (!on) softTap();
-                  setChosen((current) =>
-                    on ? current.filter((id) => id !== habit.id) : [...current, habit.id],
-                  );
-                }}
-                style={({ pressed }) => [
-                  styles.row,
-                  pressed && { backgroundColor: theme.surfaceMuted },
-                ]}>
-                <Icon name={habit.icon} size={22} color="textSecondary" />
-                <View style={styles.rowText}>
-                  <ThemedText type="callout">{habit.title}</ThemedText>
-                  <ThemedText type="footnote" themeColor="textTertiary">
-                    {habit.detail}
-                  </ThemedText>
-                </View>
-                <View
-                  style={[
-                    styles.check,
-                    on
-                      ? { backgroundColor: theme.accent, borderColor: theme.accent }
-                      : { borderColor: theme.separator },
-                  ]}>
-                  {on ? (
-                    <Icon name={checkIcon} size={14} color="onAccent" weight="bold" />
-                  ) : null}
-                </View>
-              </Pressable>
-            );
-          })}
-        </GroupedList>
+        <Card style={styles.starter}>
+          <View style={styles.starterTop}>
+            <Icon name={habit.icon} size={24} />
+            <View style={styles.rowText}>
+              {habit.cue ? (
+                <ThemedText type="footnote" themeColor="textSecondary">
+                  {habit.cue}
+                </ThemedText>
+              ) : null}
+              <ThemedText type="title">{habit.title}</ThemedText>
+            </View>
+          </View>
+          <View style={styles.tiny}>
+            <ThemedText type="footnote" themeColor="textTertiary">
+              On rough days, this counts too
+            </ThemedText>
+            <ThemedText type="headline">{tinyFor(habit)}</ThemedText>
+          </View>
+        </Card>
 
-        <ThemedText type="footnote" themeColor="textTertiary" style={styles.disclaimer}>
-          This isn’t a medical test. It just picks a few small habits to start with, and you
-          can change them any time.
+        <ThemedText type="footnote" themeColor="textSecondary" style={styles.note}>
+          Most habits take about 2 to 3 months to feel automatic. Some take longer.
+          That’s normal.
+        </ThemedText>
+
+        <ThemedText type="footnote" themeColor="textTertiary" style={styles.note}>
+          This isn’t a medical test. It just picks one small habit to start with, and you
+          can change it any time.
         </ThemedText>
       </Animated.View>
 
       <View style={styles.actions}>
+        <Button label={retake ? 'Add this habit' : 'Start with this one'} onPress={start} />
         <Button
-          label={retake ? 'Add these habits' : 'Start with these'}
-          disabled={chosen.length === 0}
-          onPress={start}
+          label="I’ll make my own"
+          variant="plain"
+          onPress={() =>
+            router.push({ pathname: '/add-habit', params: { from: retake ? 'retake' : 'quiz' } })
+          }
         />
         {retake ? (
           <Button label="Keep my habits as they are" variant="plain" onPress={() => router.back()} />
@@ -272,8 +258,6 @@ function Results({ answers, retake }: { answers: QuizAnswers; retake: boolean })
     </ScrollView>
   );
 }
-
-const CHECK = 26;
 
 const styles = StyleSheet.create({
   safe: {
@@ -333,28 +317,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  row: {
+  starter: {
+    gap: Spacing.lg,
+    padding: Spacing.xl,
+  },
+  starterTop: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    minHeight: 64,
   },
   rowText: {
     flex: 1,
     gap: Spacing.xxs,
   },
-  check: {
-    width: CHECK,
-    height: CHECK,
-    borderRadius: Radius.full,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
+  tiny: {
+    gap: Spacing.xxs,
   },
-  disclaimer: {
-    paddingHorizontal: Spacing.lg,
+  note: {
+    paddingHorizontal: Spacing.xs,
   },
   actions: {
     marginTop: 'auto',

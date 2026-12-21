@@ -11,6 +11,7 @@ import Animated, {
 import { Bear } from '@/components/bear/bear';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
+import { usePreferences } from '@/context/preferences';
 import { useTheme } from '@/hooks/use-theme';
 
 type BearGreetingProps = {
@@ -18,11 +19,17 @@ type BearGreetingProps = {
   total: number;
 };
 
-function messageFor(done: number, total: number): string {
+/** Late evening and night: the bear gets sleepy. It reacts to the time, never to misses. */
+function isNight(date: Date): boolean {
+  const hour = date.getHours();
+  return hour >= 22 || hour < 5;
+}
+
+function messageFor(done: number, total: number, night: boolean): string {
   if (total === 0) return 'Nothing planned today. Enjoy the quiet.';
-  if (done === 0) return 'One small step is all it takes.';
-  if (done === total) return 'All done for today. Time to rest.';
-  return `Nice, that's ${done} of ${total} today.`;
+  if (done === total) return night ? 'All done for today. Sleep well.' : 'All done for today. Time to rest.';
+  if (done === 0) return night ? 'A quiet evening. Tiny counts too.' : 'One small step is plenty.';
+  return `${done} done today.`;
 }
 
 /**
@@ -31,6 +38,8 @@ function messageFor(done: number, total: number): string {
  */
 export function BearGreeting({ done, total }: BearGreetingProps) {
   const theme = useTheme();
+  const { bearCommentsOn } = usePreferences();
+  const night = isNight(new Date());
   const reduceMotion = useReducedMotion();
   const lift = useSharedValue(0);
   const previous = useRef(done);
@@ -55,17 +64,19 @@ export function BearGreeting({ done, total }: BearGreetingProps) {
     <View style={styles.container}>
       <View style={[styles.halo, { backgroundColor: theme.accentSoft }]}>
         <Animated.View style={hop}>
-          <Bear size={104} />
+          <Bear size={104} mood={night ? 'sleepy' : 'happy'} />
         </Animated.View>
       </View>
-      <View style={styles.text}>
-        <ThemedText type="headline">{messageFor(done, total)}</ThemedText>
-        {done < total ? (
-          <ThemedText type="subhead" themeColor="textSecondary">
-            Tap a habit when you&apos;ve done it.
-          </ThemedText>
-        ) : null}
-      </View>
+      {bearCommentsOn ? (
+        <View style={styles.text}>
+          <ThemedText type="headline">{messageFor(done, total, night)}</ThemedText>
+          {done < total ? (
+            <ThemedText type="subhead" themeColor="textSecondary">
+              Tap when it&apos;s done. Hold for the tiny version.
+            </ThemedText>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }

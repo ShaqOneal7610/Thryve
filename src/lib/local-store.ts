@@ -25,4 +25,6 @@ export const StorageKeys = {
   preferences: 'thryve:preferences:v1',
   habits: 'thryve:habits:v1',
   account: 'thryve:account:v1',
+  /** Placeholder activity (stands in for phone step data). Stays on this phone. */
+  activity: 'thryve:activity:v1',
 } as const;

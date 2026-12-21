@@ -84,7 +84,7 @@ export const quizQuestions: QuizQuestion[] = [
   },
   {
     id: 'stress',
-    prompt: 'When do stressful moments hit most?',
+    prompt: 'When does your day feel busiest?',
     note: 'Only used to time your one daily reminder.',
     options: [
       { id: 'work', label: 'School or work' },
@@ -131,7 +131,23 @@ export function suggestHabits(answers: QuizAnswers): string[] {
   return picks.slice(0, MAX_SUGGESTIONS);
 }
 
-/** Times the single reminder from when stressful moments tend to hit. */
+/**
+ * Quick, frequent habits first: they become automatic soonest, so they make the easiest
+ * first win. Effortful ones (walks, bedtimes, caffeine) take months, so they come later.
+ */
+const STARTER_ORDER = ['water', 'breathing', 'phone-down', 'outside', 'friend', 'walk', 'bedtime', 'caffeine'];
+
+/** The one habit to start with, picked from the quiz's suggestions. Never Faith passage. */
+export function suggestStarter(answers: QuizAnswers): string {
+  const picks = suggestHabits(answers).filter((id) => id !== 'faith');
+  const rank = (id: string) => {
+    const index = STARTER_ORDER.indexOf(id);
+    return index === -1 ? STARTER_ORDER.length : index;
+  };
+  return [...picks].sort((a, b) => rank(a) - rank(b))[0] ?? 'breathing';
+}
+
+/** Times the single reminder from when the day feels busiest. */
 export function reminderFor(answers: QuizAnswers): Reminder | null {
   switch (answers.stress) {
     case 'work':

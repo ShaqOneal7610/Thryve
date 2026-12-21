@@ -22,13 +22,18 @@ type BearProps = {
   color?: BearColorName;
   /** Slow breathing motion. Skipped automatically when reduced motion is on. */
   breathe?: boolean;
+  /**
+   * `hug`: arms open wide (the Comeback Hug). `blanket`: tucked under a blanket up to the
+   * chin (Rough Day Mode). The bear never looks sad or worried in any pose.
+   */
+  pose?: 'hug' | 'blanket';
 };
 
 /**
  * Thryve's bear mascot, drawn from simple shapes so it can take any fur colour.
  * All geometry is proportional to `size`.
  */
-export function Bear({ size = 120, mood = 'happy', color, breathe = true }: BearProps) {
+export function Bear({ size = 120, mood = 'happy', color, breathe = true, pose }: BearProps) {
   const { bearColor, colors } = usePreferences();
   const fur = BearColors[color ?? bearColor];
   const reduceMotion = useReducedMotion();
@@ -75,7 +80,24 @@ export function Bear({ size = 120, mood = 'happy', color, breathe = true }: Bear
       style={[{ width: size, height: size }, breathingStyle]}
       accessible
       accessibilityRole="image"
-      accessibilityLabel={sleepy ? 'A sleepy bear' : 'A happy bear'}>
+      accessibilityLabel={
+        pose === 'hug'
+          ? 'A happy bear with its arms open for a hug'
+          : pose === 'blanket'
+            ? 'A cosy bear under a blanket'
+            : sleepy
+              ? 'A sleepy bear'
+              : 'A happy bear'
+      }>
+      {pose === 'hug' ? (
+        <>
+          {/* Arms, open wide behind the head */}
+          <View style={[oval(0.2, 0.52, -0.08, 0.5), styles.armLeft, { backgroundColor: fur.fur }]} />
+          <View style={[oval(0.2, 0.52, 0.88, 0.5), styles.armRight, { backgroundColor: fur.fur }]} />
+          <View style={[circle(0.2, -0.17, 0.46), { backgroundColor: fur.fur }]} />
+          <View style={[circle(0.2, 0.97, 0.46), { backgroundColor: fur.fur }]} />
+        </>
+      ) : null}
       {/* Ears */}
       <View style={[circle(0.3, 0.1, 0.08), { backgroundColor: fur.fur }]} />
       <View style={[circle(0.3, 0.6, 0.08), { backgroundColor: fur.fur }]} />
@@ -120,6 +142,34 @@ export function Bear({ size = 120, mood = 'happy', color, breathe = true }: Bear
         ]}
       />
 
+      {pose === 'blanket' ? (
+        <View
+          style={[
+            styles.blanket,
+            {
+              left: s(0.02),
+              top: s(0.66),
+              width: s(0.96),
+              height: s(0.42),
+              borderTopLeftRadius: s(0.48),
+              borderTopRightRadius: s(0.48),
+              backgroundColor: colors.accentSoft,
+              borderColor: colors.accent,
+              borderWidth: Math.max(1, s(0.012)),
+            },
+          ]}>
+          {[0.2, 0.4, 0.6, 0.8].map((left) => (
+            <View
+              key={left}
+              style={[
+                styles.stitch,
+                { left: `${left * 100}%`, width: Math.max(1, s(0.01)), backgroundColor: colors.accent },
+              ]}
+            />
+          ))}
+        </View>
+      ) : null}
+
       {sleepy ? (
         <ThemedText
           type="headline"
@@ -163,5 +213,21 @@ const styles = StyleSheet.create({
   },
   snore: {
     position: 'absolute',
+  },
+  armLeft: {
+    transform: [{ rotate: '40deg' }],
+  },
+  armRight: {
+    transform: [{ rotate: '-40deg' }],
+  },
+  blanket: {
+    position: 'absolute',
+    overflow: 'hidden',
+  },
+  stitch: {
+    position: 'absolute',
+    top: '18%',
+    bottom: 0,
+    opacity: 0.35,
   },
 });

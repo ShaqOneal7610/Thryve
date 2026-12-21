@@ -2,33 +2,41 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { CrisisCard, SuggestionCard } from '@/components/check-in/follow-up-card';
+import { GoEasyCard, SuggestionCard, SupportCard } from '@/components/check-in/follow-up-card';
 import { MoodFace } from '@/components/check-in/mood-face';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Layout, Radius, Spacing } from '@/constants/theme';
 import { useHabits } from '@/context/habits';
 import { feelingWords, moods } from '@/data/check-ins';
-import { isSecondLowInARow, pickSuggestion, type Suggestion } from '@/data/suggestions';
+import { isRoughMood, needsSupportCard } from '@/data/gentle';
+import { pickSuggestion, type Suggestion } from '@/data/suggestions';
+import { usePreferences } from '@/context/preferences';
 import { useTheme } from '@/hooks/use-theme';
 import type { Mood } from '@/types/habits';
 import { formatLongDate, fromDayKey, toDayKey } from '@/utils/date';
 import { softTap } from '@/utils/haptics';
 
-/** What the sheet shows after saving: one optional suggestion, or the support card. */
-type FollowUp = { kind: 'suggestion'; suggestion: Suggestion } | { kind: 'support' };
+/** What the sheet shows after saving: one follow-up at most. */
+type FollowUp =
+  | { kind: 'suggestion'; suggestion: Suggestion }
+  | { kind: 'goEasy' }
+  | { kind: 'support' };
 
 /**
  * Check-in sheet: pick one of five faces, optionally add a few words, save.
- * People can check in as many times a day as they like. After saving, the sheet offers
- * one optional small action (or, after two lowest faces in a row, a support line).
+ * People can check in as many times a day as they like. After saving, the sheet offers at
+ * most one follow-up: the support card (only after a hard stretch: 10 of the last 14
+ * check-in days low), else "Go easy today?" after a low check-in, else one small action.
+ * Mood stays on the phone.
  */
 export default function CheckInSheet() {
   const theme = useTheme();
   const params = useLocalSearchParams<{ date?: string }>();
   const day = params.date ?? toDayKey(new Date());
   const isToday = day === toDayKey(new Date());
-  const { checkIns, checkInsOn, addCheckIn } = useHabits();
+  const { checkIns, checkInsOn, addCheckIn, habits, isGoEasy, setGoEasy } = useHabits();
+  const { supportDismissedOn, setSupportDismissedOn, dismissCard } = usePreferences();
   const [mood, setMood] = useState<Mood | null>(null);
   const [words, setWords] = useState<string[]>([]);
   const [followUp, setFollowUp] = useState<FollowUp | null>(null);
@@ -41,18 +49,20 @@ export default function CheckInSheet() {
 
   const save = () => {
     if (!mood) return;
-    const previous = checkIns.at(-1);
+    const now = new Date();
+    const entry = { id: 'new', day, minutes: now.getHours() * 60 + now.getMinutes(), mood, words };
     addCheckIn({ day, mood, words });
-    // Suggestions are about right now, so past-day check-ins just close.
-    if (!isToday && !isSecondLowInARow(previous, mood)) {
+    const today = toDayKey(now);
+    if (needsSupportCard([...checkIns, entry], today, supportDismissedOn)) {
+      setFollowUp({ kind: 'support' });
+    } else if (!isToday) {
+      // Suggestions are about right now, so past-day check-ins just close.
       router.back();
-      return;
+    } else if (isRoughMood(mood) && !isGoEasy(day)) {
+      setFollowUp({ kind: 'goEasy' });
+    } else {
+      setFollowUp({ kind: 'suggestion', suggestion: pickSuggestion(mood) });
     }
-    setFollowUp(
-      isSecondLowInARow(previous, mood)
-        ? { kind: 'support' }
-        : { kind: 'suggestion', suggestion: pickSuggestion(mood) }
-    );
   };
 
   if (followUp) {
@@ -61,7 +71,25 @@ export default function CheckInSheet() {
         style={{ backgroundColor: theme.background }}
         contentContainerStyle={styles.content}>
         {followUp.kind === 'support' ? (
-          <CrisisCard onClose={() => router.back()} />
+          <SupportCard
+            onNotNow={() => {
+              setSupportDismissedOn(toDayKey(new Date()));
+              router.back();
+            }}
+          />
+        ) : followUp.kind === 'goEasy' ? (
+          <GoEasyCard
+            habits={habits}
+            onAccept={() => {
+              softTap();
+              setGoEasy(day, true);
+              router.back();
+            }}
+            onSkip={() => {
+              dismissCard('goEasy', day);
+              router.back();
+            }}
+          />
         ) : (
           <SuggestionCard
             suggestion={followUp.suggestion}

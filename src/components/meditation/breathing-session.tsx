@@ -81,7 +81,7 @@ export function BreathingSession() {
               That’s {breaths} breaths
             </ThemedText>
             <ThemedText type="subhead" themeColor="textSecondary" style={styles.center}>
-              Nicely done.
+              Take a moment before you move on.
             </ThemedText>
           </Animated.View>
         ) : (

@@ -1,26 +1,22 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
-import { Icon, type IconName } from '@/components/ui/icon';
+import { Icon } from '@/components/ui/icon';
 import { GroupedList } from '@/components/ui/list-row';
-import { Layout, Radius, Spacing, Typography } from '@/constants/theme';
+import { Layout, Radius, Spacing } from '@/constants/theme';
 import { useHabits } from '@/context/habits';
-import { customHabitIcons } from '@/data/habits';
 import { useTheme } from '@/hooks/use-theme';
 import { softTap } from '@/utils/haptics';
 
 /**
- * The habit library: pick the good habits to build, or make your own with a name and an
- * icon. Turning one off keeps its history; it just leaves Today.
+ * The habit library: pick the good habits to build, or make your own as an if-then
+ * sentence (Add habit). Turning one off keeps its history; it just leaves Today.
  */
 export default function HabitsSheet() {
   const theme = useTheme();
-  const { library, isActive, setHabitActive, addCustomHabit } = useHabits();
-  const [name, setName] = useState('');
-  const [icon, setIcon] = useState<IconName>(customHabitIcons[0]);
-  const trimmed = name.trim();
+  const { library, isActive, setHabitActive } = useHabits();
 
   return (
     <ScrollView
@@ -45,7 +41,7 @@ export default function HabitsSheet() {
               key={habit.id}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: on }}
-              accessibilityLabel={`${habit.title}. ${habit.detail}`}
+              accessibilityLabel={`${habit.title}. ${habit.cue ?? habit.detail}`}
               onPress={() => {
                 if (!on) softTap();
                 setHabitActive(habit.id, !on);
@@ -55,7 +51,7 @@ export default function HabitsSheet() {
               <View style={styles.text}>
                 <ThemedText type="callout">{habit.title}</ThemedText>
                 <ThemedText type="footnote" themeColor="textTertiary">
-                  {habit.detail}
+                  {habit.cue ?? habit.detail}
                 </ThemedText>
               </View>
               <View
@@ -79,58 +75,15 @@ export default function HabitsSheet() {
         })}
       </GroupedList>
 
-      <View style={styles.create}>
-        <ThemedText type="headline">Make your own</ThemedText>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          placeholder="Name your habit"
-          placeholderTextColor={theme.textTertiary}
-          maxLength={40}
-          returnKeyType="done"
-          accessibilityLabel="Habit name"
-          style={[
-            styles.input,
-            { backgroundColor: theme.surface, color: theme.text, borderColor: theme.separator },
-          ]}
-        />
-        <View style={styles.icons} accessibilityRole="radiogroup">
-          {customHabitIcons.map((option, index) => {
-            const selected = option === icon;
-            return (
-              <Pressable
-                key={index}
-                accessibilityRole="radio"
-                accessibilityState={{ selected }}
-                accessibilityLabel={`Icon ${index + 1}`}
-                onPress={() => setIcon(option)}
-                style={[
-                  styles.iconChoice,
-                  {
-                    backgroundColor: selected ? theme.accentSoft : theme.surface,
-                    borderColor: selected ? theme.accentText : theme.separator,
-                  },
-                ]}>
-                <Icon name={option} size={22} color={selected ? 'accentText' : 'textSecondary'} />
-              </Pressable>
-            );
-          })}
-        </View>
-        <Button
-          label="Add habit"
-          disabled={!trimmed}
-          onPress={() => {
-            softTap();
-            addCustomHabit(trimmed, icon);
-            setName('');
-          }}
-        />
-      </View>
+      <Button
+        label="Make your own"
+        variant="secondary"
+        icon={{ ios: 'plus', android: 'add', web: 'add' }}
+        onPress={() => router.push('/add-habit')}
+      />
     </ScrollView>
   );
 }
-
-const ICON_CHOICE = 52;
 
 const styles = StyleSheet.create({
   content: {
@@ -159,31 +112,6 @@ const styles = StyleSheet.create({
     height: 26,
     borderRadius: Radius.full,
     borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  create: {
-    gap: Spacing.md,
-  },
-  input: {
-    ...Typography.body,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    minHeight: 52,
-  },
-  icons: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    rowGap: Spacing.sm,
-  },
-  iconChoice: {
-    width: '23%',
-    height: ICON_CHOICE,
-    borderRadius: Radius.md,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

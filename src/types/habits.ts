@@ -1,11 +1,24 @@
 import type { IconName } from '@/components/ui/icon';
 import type { DayKey } from '@/utils/date';
 
+/** How a habit grows. Stored now; Phase 2 uses it to let celebrations fade. */
+export type HabitStage = 'planting' | 'growing' | 'rooted';
+
 export type Habit = {
   id: string;
+  /** The action, shown large: "1-minute breathing reset". */
   title: string;
   detail: string;
   icon: IconName;
+  /** The everyday moment it follows, shown small: "After I brush my teeth". */
+  cue?: string;
+  /** The tiny version that still fills the square fully: "3 slow breaths". */
+  tinyAction?: string;
+  /** Days a week to aim for. Defaults to `DEFAULT_WEEKLY_TARGET`. */
+  weeklyTarget?: number;
+  /** Rest days a week that count as done. Defaults to `DEFAULT_REST_DAYS`. */
+  restDaysPerWeek?: number;
+  stage?: HabitStage;
   /** Filled in automatically from activity data instead of being ticked by hand. */
   auto?: 'movement';
   /** How one win reads in the weekly count, e.g. ['walk', 'walks']. Custom habits leave it out. */
@@ -13,6 +26,16 @@ export type Habit = {
   /** Made by the user rather than picked from the library. */
   custom?: boolean;
 };
+
+/**
+ * How one habit looks on one day.
+ * - done / tiny: shown up (tiny fills the square fully, with a small cream dot)
+ * - rest: a rest day; counts as done and looks filled, with a moon
+ * - paused: Hibernation; left out of the weekly target, shown as snow
+ * - auto_unconfirmed: filled in from phone data, waiting for a one-tap confirm (Phase 2)
+ * - empty: nothing logged (never called "missed")
+ */
+export type DayState = 'done' | 'tiny' | 'rest' | 'paused' | 'auto_unconfirmed' | 'empty';
 
 /** One piece of placeholder activity data (later: from the phone's step and workout data). */
 export type Activity =
@@ -25,12 +48,15 @@ export type ActivityLog = Record<DayKey, Activity[]>;
 /** 0 = nothing done that day, 4 = every habit done. */
 export type ActivityLevel = 0 | 1 | 2 | 3 | 4;
 
-/** Completed habit ids, keyed by day. */
+/** Habit ids, keyed by day. */
 export type HabitLog = Record<DayKey, string[]>;
 
 export type Mood = 'great' | 'good' | 'okay' | 'low' | 'mixed';
 
-/** One check-in. There can be several per day. */
+/** Mood on a 0 (lowest) to 4 (highest) scale, used for Rough Day Mode and the support card. */
+export type MoodScore = 0 | 1 | 2 | 3 | 4;
+
+/** One check-in. There can be several per day. Never leaves the phone in a notification. */
 export type CheckIn = {
   id: string;
   day: DayKey;
@@ -40,6 +66,19 @@ export type CheckIn = {
   /** Optional feeling words. */
   words: string[];
 };
+
+/** A Hibernation pause. The reason is kept separately, on this phone only. */
+export type Pause = {
+  id: string;
+  start: DayKey;
+  /** Last paused day. Open while the bear is still asleep. */
+  end?: DayKey;
+};
+
+export type PauseReason = 'exams' | 'sick' | 'travel' | 'other';
+
+/** Counts that only ever go up. */
+export type Stats = { daysShowedUp: number; comebacks: number };
 
 /** One step of the evening wind-down. */
 export type WindDownStep = {
@@ -55,7 +94,20 @@ export type WindDownStep = {
 export type HabitsSnapshot = {
   activeIds: string[];
   customHabits: Habit[];
+  /** Habits done in full, by day (hand-ticked; automatic ones come from activity). */
   manualLog: HabitLog;
   repaired: DayKey[];
   checkIns: CheckIn[];
+  /** Habits done as their tiny version, by day. Counts exactly like done. */
+  tinyLog?: HabitLog;
+  /** Days the user chose "Go easy today": every tick counts as tiny. */
+  goEasyDays?: DayKey[];
+  /** Hibernation pauses (no reasons: those stay on the phone). */
+  pauses?: Pause[];
+  /** Every day with at least one tick. Only ever grows. */
+  showedUpDays?: DayKey[];
+  /** Days the user came back after a gap. Only ever grows. */
+  comebackDays?: DayKey[];
+  /** The day each habit was first started, for "celebrate early, then go quiet". */
+  startedOn?: Record<string, DayKey>;
 };

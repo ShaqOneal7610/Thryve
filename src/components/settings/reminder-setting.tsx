@@ -1,63 +1,69 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { Icon } from '@/components/ui/icon';
+import { GroupNote, SettingsRow, SwitchRow } from '@/components/settings/settings-row';
+import { useReminderPermission, useReminderPlan } from '@/components/reminders/use-reminder-plan';
+import { Button } from '@/components/ui/button';
 import { GroupedList } from '@/components/ui/list-row';
-import { Switch } from '@/components/ui/switch';
 import { Spacing } from '@/constants/theme';
 import { usePreferences } from '@/context/preferences';
 import { describeReminder } from '@/data/reminders';
-import { useTheme } from '@/hooks/use-theme';
+import { isQuietTime } from '@/lib/reminder-scheduler';
+
+const native = process.env.EXPO_OS === 'ios' || process.env.EXPO_OS === 'android';
 
 /**
- * The single daily reminder: one switch and one row to change when it comes.
- * Deliberately not a list, so there is no way to add a second reminder.
+ * The single daily reminder: one switch and one row to change when it comes, with a
+ * preview of exactly what the next one will say. Deliberately not a list, so there is no
+ * way to add a second reminder.
  */
 export function ReminderSetting() {
-  const theme = useTheme();
-  const { reminder, reminderOn, setReminderOn } = usePreferences();
+  const { reminder, reminderOn, setReminderOn, bedtime, wakeTime } = usePreferences();
+  const plan = useReminderPlan();
+  const { granted, request } = useReminderPermission();
+  const quiet = isQuietTime(reminder.minutes, bedtime, wakeTime);
+
+  let status = 'Off';
+  if (reminderOn) {
+    status = plan ? `Next: “${plan.body}”` : 'On, once a day at most';
+  }
 
   return (
     <View style={styles.wrap}>
       <GroupedList>
         {[
-          <View key="switch" style={styles.row}>
-            <Icon name={{ ios: 'bell', android: 'notifications', web: 'notifications' }} size={22} color="textSecondary" />
-            <View style={styles.text}>
-              <ThemedText type="callout">Daily reminder</ThemedText>
-              <ThemedText type="footnote" themeColor="textTertiary">
-                {reminderOn ? 'On, once a day' : 'Off'}
-              </ThemedText>
-            </View>
-            <Switch
-              value={reminderOn}
-              onValueChange={setReminderOn}
-              accessibilityLabel="Daily reminder"
-            />
-          </View>,
-          <Pressable
+          <SwitchRow
+            key="switch"
+            icon={{ ios: 'bell', android: 'notifications', web: 'notifications' }}
+            title="Daily reminder"
+            detail={status}
+            value={reminderOn}
+            onValueChange={setReminderOn}
+          />,
+          <SettingsRow
             key="when"
-            accessibilityRole="button"
+            icon={{ ios: 'clock', android: 'schedule', web: 'schedule' }}
+            title="When"
+            titleColor={reminderOn ? 'text' : 'textSecondary'}
+            detail={describeReminder(reminder)}
             accessibilityHint="Change when your one reminder comes"
             onPress={() => router.push('/reminder')}
-            style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.surfaceMuted }]}>
-            <Icon name={{ ios: 'clock', android: 'schedule', web: 'schedule' }} size={22} color="textSecondary" />
-            <View style={styles.text}>
-              <ThemedText type="callout" themeColor={reminderOn ? 'text' : 'textSecondary'}>
-                When
-              </ThemedText>
-              <ThemedText type="footnote" themeColor="textTertiary">
-                {describeReminder(reminder)}
-              </ThemedText>
-            </View>
-            <Icon name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} size={16} color="textTertiary" />
-          </Pressable>,
+          />,
         ]}
       </GroupedList>
-      <ThemedText type="footnote" themeColor="textTertiary" style={styles.note}>
-        Thryve sends one reminder a day at most. There’s no way to add more, on purpose.
-      </ThemedText>
+      {reminderOn && quiet ? (
+        <GroupNote>
+          This time falls in your quiet hours, so it won’t be sent. Pick an earlier moment.
+        </GroupNote>
+      ) : null}
+      {reminderOn && native && granted === false ? (
+        <View style={styles.permission}>
+          <GroupNote>Notifications are off for Thryve, so the reminder can’t arrive yet.</GroupNote>
+          <View style={styles.allow}>
+            <Button label="Allow notifications" variant="plain" onPress={request} />
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -66,19 +72,10 @@ const styles = StyleSheet.create({
   wrap: {
     gap: Spacing.sm,
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    minHeight: 64,
+  permission: {
+    gap: Spacing.xs,
   },
-  text: {
-    flex: 1,
-    gap: Spacing.xxs,
-  },
-  note: {
-    paddingHorizontal: Spacing.lg,
+  allow: {
+    alignItems: 'flex-start',
   },
 });

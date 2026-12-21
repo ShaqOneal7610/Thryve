@@ -9,12 +9,13 @@ import { Layout, Spacing } from '@/constants/theme';
 import { useHabits } from '@/context/habits';
 import { useTheme } from '@/hooks/use-theme';
 import { formatLongDate, fromDayKey, startOfDay, toDayKey } from '@/utils/date';
+import { softTap, tinyTap } from '@/utils/haptics';
 
 /** Sheet for viewing or editing one day's habits. Opened by tapping a day in the grid. */
 export default function DaySheet() {
   const theme = useTheme();
   const { date } = useLocalSearchParams<{ date: string }>();
-  const { habits, completedOn, autoDoneOn, toggleHabit } = useHabits();
+  const { habits, completedOn, tinyOn, autoDoneOn, toggleHabit, markTiny, isGoEasy } = useHabits();
 
   const day = fromDayKey(date);
   const isToday = date === toDayKey(new Date());
@@ -26,8 +27,8 @@ export default function DaySheet() {
     : done.length === 0
       ? isToday
         ? 'Nothing ticked off yet.'
-        : 'A quiet day. Tick anything you did.'
-      : `${done.length} of ${habits.length} habits done.`;
+        : 'Tick anything you did. Hold for the tiny version.'
+      : `${done.length} ${done.length === 1 ? 'habit' : 'habits'} logged.`;
 
   return (
     <ScrollView
@@ -48,8 +49,15 @@ export default function DaySheet() {
           <HabitList
             habits={habits}
             completed={done}
+            tiny={tinyOn(date)}
             autoDone={autoDoneOn(date)}
-            onToggle={(habitId) => toggleHabit(date, habitId)}
+            goEasy={isGoEasy(date)}
+            onToggle={(habitId) => {
+              if (toggleHabit(date, habitId).logged) softTap();
+            }}
+            onTiny={(habitId) => {
+              if (markTiny(date, habitId).logged) tinyTap();
+            }}
           />
           <View style={styles.group}>
             <ThemedText type="headline">Check-ins</ThemedText>

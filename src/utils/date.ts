@@ -59,3 +59,22 @@ export function formatCountdown(totalSeconds: number): string {
   const seconds = safe % 60;
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
+
+/** Whole calendar days from `a` to `b` (positive when `b` is later). */
+export function daysBetween(a: DayKey, b: DayKey): number {
+  return Math.round((fromDayKey(b).getTime() - fromDayKey(a).getTime()) / 86_400_000);
+}
+
+/** `key` moved by `days` calendar days. */
+export function shiftDay(key: DayKey, days: number): DayKey {
+  return toDayKey(addDays(fromDayKey(key), days));
+}
+
+/** e.g. "Dec 15 to 21" or "Nov 30 to Dec 6" for the week starting `monday`. */
+export function formatWeekRange(monday: Date): string {
+  const sunday = addDays(monday, 6);
+  const month = (date: Date) => date.toLocaleDateString('en-US', { month: 'short' });
+  return monday.getMonth() === sunday.getMonth()
+    ? `${month(monday)} ${monday.getDate()} to ${sunday.getDate()}`
+    : `${month(monday)} ${monday.getDate()} to ${month(sunday)} ${sunday.getDate()}`;
+}

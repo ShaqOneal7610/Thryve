@@ -3,7 +3,7 @@
  * Wording is always an invitation ("Want to try…?"), never an instruction.
  */
 
-import type { CheckIn, Mood } from '@/types/habits';
+import type { Mood } from '@/types/habits';
 
 export type SuggestionId = 'breathing' | 'walk' | 'outside';
 
@@ -36,9 +36,6 @@ export const suggestions: Record<SuggestionId, Suggestion> = {
   },
 };
 
-/** The lowest of the five faces. */
-export const LOWEST_MOOD: Mood = 'low';
-
 /** Simple placeholder rules: mood first, then time of day (no walks after dark). */
 export function pickSuggestion(mood: Mood, now = new Date()): Suggestion {
   const hour = now.getHours();
@@ -46,9 +43,4 @@ export function pickSuggestion(mood: Mood, now = new Date()): Suggestion {
   if (mood === 'low' || mood === 'mixed' || !daylight) return suggestions.breathing;
   if (mood === 'okay') return suggestions.walk;
   return suggestions.outside;
-}
-
-/** True when this check-in and the one before it both used the lowest face. */
-export function isSecondLowInARow(previous: CheckIn | undefined, mood: Mood): boolean {
-  return mood === LOWEST_MOOD && previous?.mood === LOWEST_MOOD;
 }

@@ -1,5 +1,10 @@
 import { Pressable, StyleSheet } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
 import { Icon, type IconName } from '@/components/ui/icon';
@@ -17,12 +22,24 @@ type ButtonProps = {
   disabled?: boolean;
   /** Optional leading icon, used by `secondary` buttons. */
   icon?: IconName;
+  /** Screen-reader label when the visible label needs more context. */
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
 };
 
 const PRESS_SPRING = { damping: 18, stiffness: 220 };
 
-export function Button({ label, onPress, variant = 'primary', disabled, icon }: ButtonProps) {
+export function Button({
+  label,
+  onPress,
+  variant = 'primary',
+  disabled,
+  icon,
+  accessibilityLabel,
+  accessibilityHint,
+}: ButtonProps) {
   const theme = useTheme();
+  const reduceMotion = useReducedMotion();
   const scale = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   const isPrimary = variant === 'primary';
@@ -31,11 +48,17 @@ export function Button({ label, onPress, variant = 'primary', disabled, icon }: 
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      onPressIn={() => scale.set(withSpring(0.97, PRESS_SPRING))}
-      onPressOut={() => scale.set(withSpring(1, PRESS_SPRING))}>
+      onPressIn={() => {
+        if (!reduceMotion) scale.set(withSpring(0.97, PRESS_SPRING));
+      }}
+      onPressOut={() => {
+        if (!reduceMotion) scale.set(withSpring(1, PRESS_SPRING));
+      }}>
       <Animated.View
         style={[
           isPrimary || isSecondary ? styles.primary : styles.plain,

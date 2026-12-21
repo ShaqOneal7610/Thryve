@@ -3,6 +3,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo } from 'react';
 
+import { ReminderSync } from '@/components/reminders/reminder-sync';
 import { SplashOverlay } from '@/components/splash-overlay';
 import { getNavigationTheme, Radius } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/context/auth';
@@ -46,6 +47,7 @@ function ThemedRoot() {
   return (
     <ThemeProvider value={navigationTheme}>
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+      {ready ? <ReminderSync /> : null}
       {ready ? (
         <Stack
           screenOptions={{
@@ -61,6 +63,9 @@ function ThemedRoot() {
             <Stack.Screen name="account-sign-in" options={sheet(0.6, 1)} />
             <Stack.Screen name="sync-offer" options={sheet(0.6, 1)} />
             <Stack.Screen name="delete-account" options={sheet(0.55, 1)} />
+            <Stack.Screen name="habit/[id]" options={sheet(0.75, 1)} />
+            <Stack.Screen name="your-rules" options={sheet(0.9, 1)} />
+            <Stack.Screen name="hibernation" options={sheet(0.75, 1)} />
           </Stack.Protected>
 
           <Stack.Protected guard={!onboarded} redirectTo="(tabs)">
@@ -70,6 +75,7 @@ function ThemedRoot() {
 
           {/* First launch, and again from Settings. */}
           <Stack.Screen name="quiz" />
+          <Stack.Screen name="add-habit" options={sheet(1)} />
           <Stack.Screen name="email-sign-in" options={sheet(0.75, 1)} />
           <Stack.Screen name="auth/callback" options={{ animation: 'fade' }} />
         </Stack>

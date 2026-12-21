@@ -49,6 +49,21 @@ export type Palette = {
   blush: string;
   /** Habit grid intensity, from no activity (0) to most (4). */
   habitLevels: readonly [string, string, string, string, string];
+
+  /** A rest day square: filled and calm, with a moon on top. Rest counts as done. */
+  restFill: string;
+  /** Hibernation (paused) square: soft snow. */
+  snowFill: string;
+  /** Snowflakes drawn on a paused square. */
+  snowDot: string;
+  /** The small cream dot that marks a tiny-version day on a filled square. */
+  tinyDot: string;
+  /** Week Seal stitching and border (amber). */
+  seal: string;
+  /** Week Seal text, darker where needed for contrast. */
+  sealText: string;
+  /** Outline of an empty control (unticked check ring, upcoming square): at least 3:1. */
+  controlBorder: string;
 };
 
 export type ThemeColor = {
@@ -67,14 +82,21 @@ export const Themes: Record<ThemeName, Palette> = {
     shadow: '0px 6px 20px rgba(31, 36, 33, 0.07)',
     text: '#1F2421',
     textSecondary: '#5E6661',
-    textTertiary: '#8D938E',
+    textTertiary: '#646A65',
     accent: '#367F5B',
-    accentText: '#367F5B',
+    accentText: '#2E7350',
     accentSoft: '#DDEEE3',
     onAccent: '#FFFFFF',
     glow: '#8FCFA9',
     blush: '#F2B5AC',
     habitLevels: ['#E9E8E1', '#CBE6D4', '#96CFAB', '#5AAA7E', '#367F5B'],
+    restFill: '#DCE3EC',
+    snowFill: '#E3E8EE',
+    snowDot: '#717D8B',
+    tinyDot: '#FFF7E6',
+    seal: '#A9742A',
+    sealText: '#8A5A12',
+    controlBorder: '#878D88',
   },
   dark: {
     isDark: true,
@@ -87,7 +109,7 @@ export const Themes: Record<ThemeName, Palette> = {
     shadow: '0px 8px 24px rgba(0, 0, 0, 0.35)',
     text: '#ECEFF3',
     textSecondary: '#A6ADB8',
-    textTertiary: '#737B87',
+    textTertiary: '#969EAA',
     accent: '#7FD1A8',
     accentText: '#7FD1A8',
     accentSoft: '#22382F',
@@ -95,6 +117,13 @@ export const Themes: Record<ThemeName, Palette> = {
     glow: '#7FD1A8',
     blush: '#C48C88',
     habitLevels: ['#262B33', '#24443A', '#2F6B52', '#4F9E78', '#7FD1A8'],
+    restFill: '#2A3542',
+    snowFill: '#36414E',
+    snowDot: '#DCE4EC',
+    tinyDot: '#FFF2D6',
+    seal: '#E2AA62',
+    sealText: '#E8B373',
+    controlBorder: '#6B7380',
   },
   warm: {
     isDark: false,
@@ -107,14 +136,21 @@ export const Themes: Record<ThemeName, Palette> = {
     shadow: '0px 6px 20px rgba(92, 56, 30, 0.08)',
     text: '#3B2A20',
     textSecondary: '#7A6152',
-    textTertiary: '#A68E7E',
+    textTertiary: '#7A6050',
     accent: '#D4913A',
-    accentText: '#9E5F16',
+    accentText: '#8E5412',
     accentSoft: '#F7E2C6',
     onAccent: '#3B2A20',
     glow: '#F2BE78',
     blush: '#EFA48D',
     habitLevels: ['#F1E3D5', '#F4D4A8', '#E8B46E', '#D4913A', '#A86A22'],
+    restFill: '#E9DCCF',
+    snowFill: '#ECE5DE',
+    snowDot: '#8A7868',
+    tinyDot: '#FFF9EE',
+    seal: '#B8642C',
+    sealText: '#8C4515',
+    controlBorder: '#A08877',
   },
 };
 

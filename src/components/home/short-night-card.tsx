@@ -41,9 +41,7 @@ export function ShortNightCard() {
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    marginTop: Spacing.xxl,
-  },
+  wrap: {},
   card: {
     flexDirection: 'row',
     alignItems: 'center',
