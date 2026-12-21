@@ -50,3 +50,12 @@ export type WindDownStep = {
   /** The bear turns sleepy from this step on. */
   sleepy?: boolean;
 };
+
+/** Everything about someone's habits that is saved on the phone and, if they choose, synced. */
+export type HabitsSnapshot = {
+  activeIds: string[];
+  customHabits: Habit[];
+  manualLog: HabitLog;
+  repaired: DayKey[];
+  checkIns: CheckIn[];
+};

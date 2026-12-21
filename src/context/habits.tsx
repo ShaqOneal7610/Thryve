@@ -1,4 +1,11 @@
-import { createContext, useContext, useMemo, useState, type PropsWithChildren } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type PropsWithChildren,
+} from 'react';
 
 import { buildPlaceholderActivity, movementActivity } from '@/data/activity';
 import { buildPlaceholderCheckIns } from '@/data/check-ins';
@@ -10,6 +17,8 @@ import {
   WEEKLY_TARGET,
 } from '@/data/habits';
 import type { IconName } from '@/components/ui/icon';
+import { mergeSnapshots } from '@/data/merge';
+import { loadJson, saveJson, StorageKeys } from '@/lib/local-store';
 import type {
   Activity,
   ActivityLevel,
@@ -17,6 +26,7 @@ import type {
   CheckIn,
   Habit,
   HabitLog,
+  HabitsSnapshot,
   Mood,
 } from '@/types/habits';
 import type { DayKey } from '@/utils/date';
@@ -58,6 +68,13 @@ type HabitsState = {
   checkIns: CheckIn[];
   checkInsOn: (day: DayKey) => CheckIn[];
   addCheckIn: (entry: { day: DayKey; mood: Mood; words: string[] }) => void;
+
+  /** True once saved habits have been read from the phone. */
+  hydrated: boolean;
+  /** Everything saved about habits, for syncing to an account. */
+  snapshot: HabitsSnapshot;
+  /** Adds another snapshot's data to this phone's. Never removes anything. */
+  mergeIn: (other: HabitsSnapshot) => HabitsSnapshot;
 };
 
 const HabitsContext = createContext<HabitsState | null>(null);
@@ -69,8 +86,8 @@ export function levelFor(done: number, total: number): ActivityLevel {
 }
 
 /**
- * Habit tracking state, shared by Home, the grid and the day sheet.
- * Placeholder data held in memory only; nothing is saved yet.
+ * Habit tracking state, shared by Home, the grid and the day sheet. Saved on the phone;
+ * the first launch starts from placeholder history.
  */
 export function HabitsProvider({ children }: PropsWithChildren) {
   const [activeIds, setActiveIds] = useState<string[]>(defaultHabitIds);
@@ -90,6 +107,34 @@ export function HabitsProvider({ children }: PropsWithChildren) {
   const [activity] = useState<ActivityLog>(initial.activity);
   const [repaired, setRepaired] = useState<DayKey[]>([]);
   const [checkIns, setCheckIns] = useState<CheckIn[]>(() => buildPlaceholderCheckIns());
+  const [hydrated, setHydrated] = useState(false);
+
+  const apply = (next: HabitsSnapshot) => {
+    setActiveIds(next.activeIds);
+    setCustomHabits(next.customHabits);
+    setManualLog(next.manualLog);
+    setRepaired(next.repaired);
+    setCheckIns(next.checkIns);
+  };
+
+  useEffect(() => {
+    loadJson<HabitsSnapshot>(StorageKeys.habits).then((saved) => {
+      if (saved) {
+        setActiveIds(saved.activeIds);
+        setCustomHabits(saved.customHabits);
+        setManualLog(saved.manualLog);
+        setRepaired(saved.repaired);
+        setCheckIns(saved.checkIns);
+      }
+      setHydrated(true);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const snapshot: HabitsSnapshot = { activeIds, customHabits, manualLog, repaired, checkIns };
+    saveJson(StorageKeys.habits, snapshot);
+  }, [hydrated, activeIds, customHabits, manualLog, repaired, checkIns]);
 
   const value = useMemo<HabitsState>(() => {
     const library = [...habitLibrary, ...customHabits];
@@ -112,7 +157,15 @@ export function HabitsProvider({ children }: PropsWithChildren) {
       const done = completedOn(day);
       if (done.length) log[day] = done;
     }
+    const snapshot: HabitsSnapshot = { activeIds, customHabits, manualLog, repaired, checkIns };
     return {
+      hydrated,
+      snapshot,
+      mergeIn: (other) => {
+        const merged = mergeSnapshots(snapshot, other);
+        apply(merged);
+        return merged;
+      },
       habits,
       library,
       isActive: (habitId) => activeIds.includes(habitId),
@@ -185,7 +238,7 @@ export function HabitsProvider({ children }: PropsWithChildren) {
         ]);
       },
     };
-  }, [activeIds, customHabits, manualLog, activity, repaired, checkIns]);
+  }, [activeIds, customHabits, manualLog, activity, repaired, checkIns, hydrated]);
 
   return <HabitsContext.Provider value={value}>{children}</HabitsContext.Provider>;
 }
