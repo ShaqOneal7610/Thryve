@@ -31,7 +31,7 @@ export default function BedtimeScreen() {
   const isLast = step === windDownSteps.length - 1;
 
   return (
-    <Screen title="Wind down" subtitle="A gentle end to the day.">
+    <Screen title="Bedtime">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={bedtime === null ? 'Choose your bedtime' : `Bedtime ${formatClockTime(bedtime)}. Change`}

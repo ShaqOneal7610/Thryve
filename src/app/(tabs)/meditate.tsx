@@ -45,7 +45,7 @@ export default function MeditateScreen() {
   }
 
   return (
-    <Screen title="Meditate" subtitle="Find a quiet moment, just for you.">
+    <Screen title="Meditate">
       <SegmentedControl
         options={[
           { value: 'timer', label: 'Timer' },
@@ -79,18 +79,8 @@ function TimerSession({ initial }: { initial: Minutes }) {
           : { label: 'Start', onPress: start };
 
   return (
+    // The ring leads; how long sits right above Start, where the thumb already is.
     <View style={styles.session}>
-      <SegmentedControl
-        options={DURATIONS.map((value) => ({
-          value,
-          label: `${value} min`,
-          accessibilityLabel: `${value} minute${value === 1 ? '' : 's'}`,
-        }))}
-        value={minutes}
-        onChange={setMinutes}
-        disabled={status === 'running' || status === 'paused'}
-      />
-
       <View style={styles.ringWrap}>
         <CountdownRing progress={remainingMs / durationMs}>
           <ThemedText
@@ -104,6 +94,17 @@ function TimerSession({ initial }: { initial: Minutes }) {
           </ThemedText>
         </CountdownRing>
       </View>
+
+      <SegmentedControl
+        options={DURATIONS.map((value) => ({
+          value,
+          label: `${value} min`,
+          accessibilityLabel: `${value} minute${value === 1 ? '' : 's'}`,
+        }))}
+        value={minutes}
+        onChange={setMinutes}
+        disabled={status === 'running' || status === 'paused'}
+      />
 
       <View style={styles.actions}>
         <Button label={primary.label} onPress={primary.onPress} />
@@ -119,8 +120,8 @@ const styles = StyleSheet.create({
   },
   ringWrap: {
     alignItems: 'center',
-    marginTop: Spacing.huge,
-    marginBottom: Spacing.huge,
+    marginTop: Spacing.xxxl,
+    marginBottom: Spacing.xxl,
   },
   actions: {
     gap: Spacing.xs,

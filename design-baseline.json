@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-21",
+  "tool": "mobile-taste (Draftbit) review rubric, applied under CLAUDE.md",
+  "screens": ["Home", "Meditate", "Bedtime", "Settings", "Quiz"],
+  "themesChecked": ["cozy", "dark", "warm"],
+  "scores": {
+    "before": { "design": "A (about 3.7)", "aiSlop": "A (about 3.8)" },
+    "after": { "design": "A (about 3.9)", "aiSlop": "A (about 3.9)" }
+  },
+  "trunkTest": {
+    "Home": "pass",
+    "Meditate": "pass",
+    "Bedtime": "pass (was partial: tab said Bedtime, title said Wind down)",
+    "Settings": "pass",
+    "Quiz": "pass"
+  },
+  "findings": [
+    { "id": "FINDING-001", "impact": "medium", "category": "surfaces", "title": "Home is a stack of five equal shadowed cards; empty Wins card is filler", "status": "fixed" },
+    { "id": "FINDING-002", "impact": "medium", "category": "surfaces", "title": "Settings has seven one-card sections; headers repeat row titles", "status": "fixed" },
+    { "id": "FINDING-003", "impact": "medium", "category": "typography", "title": "Every tab has the same large title plus a decorative subtitle", "status": "fixed" },
+    { "id": "FINDING-004", "impact": "medium", "category": "anatomy", "title": "Meditate stacks two segmented controls above the ring", "status": "fixed" },
+    { "id": "FINDING-005", "impact": "medium", "category": "surfaces", "title": "Oversized radius: cards at 22, quiz answers read as pills", "status": "fixed" },
+    { "id": "FINDING-006", "impact": "low", "category": "copy", "title": "Good evening title and bear greeting are two greetings", "status": "open", "note": "Card slot spec comes from CLAUDE.md" },
+    { "id": "FINDING-007", "impact": "low", "category": "navigation", "title": "Bedtime tab opens on a screen titled Wind down", "status": "fixed" },
+    { "id": "FINDING-008", "impact": "low", "category": "polish", "title": "Wind-down tips look like list rows but cannot be tapped", "status": "open" },
+    { "id": "FINDING-009", "impact": "low", "category": "copy", "title": "Reminder preview quotes a bedtime cue for a 7:30 am reminder", "status": "open" }
+  ],
+  "notVerified": ["TalkBack pass on the changed screens", "Font scale 2.0 on the changed screens", "iOS", "Scroll performance", "Splash"]
+}

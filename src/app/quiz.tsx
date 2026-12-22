@@ -770,7 +770,8 @@ const styles = StyleSheet.create({
   },
   option: {
     minHeight: 64,
-    borderRadius: Radius.lg,
+    // Answers are controls, so they take the control radius, not the card one.
+    borderRadius: Radius.md,
     borderWidth: 1.5,
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.md,

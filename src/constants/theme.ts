@@ -216,8 +216,8 @@ export const Radius = {
   sm: 8,
   /** Controls and small tiles. */
   md: 14,
-  /** Cards and grouped lists. */
-  lg: 22,
+  /** Cards and grouped lists. Soft, not bubbly: 18 keeps cards from reading as pills. */
+  lg: 18,
   full: 999,
 } as const;
 

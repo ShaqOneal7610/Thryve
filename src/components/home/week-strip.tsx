@@ -4,7 +4,6 @@ import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { DaySquare, SQUARE_LABELS } from '@/components/habits/day-square';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Radius, Spacing } from '@/constants/theme';
 import { useHabits } from '@/context/habits';
 import { usePreferences } from '@/context/preferences';
@@ -52,7 +51,9 @@ export function WeekStrip() {
   const sealed = week.sealed && showWeekSeals;
 
   return (
-    <Card style={[styles.card, sealed && { borderColor: theme.seal, borderWidth: 1.5 }]}>
+    // Sits on the page, not in a card: Today's habits below are the one card that leads.
+    // A sealed week draws its seal as an outline around the strip.
+    <View style={[styles.strip, { borderColor: sealed ? theme.seal : 'transparent' }]}>
       <View style={styles.header}>
         <ThemedText type="headline">This week</ThemedText>
         {week.target > 0 ? (
@@ -100,13 +101,19 @@ export function WeekStrip() {
           </View>
         ) : null}
       </Animated.View>
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
+  strip: {
     gap: Spacing.xs,
+    // The outline sits in the screen padding, so the text lines up with the titles.
+    marginHorizontal: -Spacing.md,
+    paddingHorizontal: Spacing.md - 1.5,
+    paddingVertical: Spacing.md,
+    borderWidth: 1.5,
+    borderRadius: Radius.lg,
   },
   header: {
     flexDirection: 'row',

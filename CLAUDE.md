@@ -18,6 +18,34 @@ Development happens on Windows and is tested on an Android emulator (Expo Go).
 - The bear mascot (`src/components/bear/bear.tsx`) is the one playful element. Keep
   everything around it quiet.
 
+## No AI look
+
+Thryve should never look like a generated template. Hard rules:
+
+- **Our own theme tokens only.** Colours from `useTheme()`, type from `Typography`, spacing
+  from `Spacing`, radii from `Radius`. No new hex values in components or screens.
+- **No purple or indigo gradients**, and no gradients as decoration at all.
+- **No emoji as icons.** `<Icon>` line icons only (see Look and feel).
+- **No stacks of identical cards.** Group with white space, section titles and grouped
+  lists. A card is one self-contained thing, not the default wrapper for every block.
+- **One clear focus per screen.** One thing the eye lands on first; everything else is
+  quieter. This goes with "one main action per screen".
+- **Real spacing rhythm.** Use the 4/8 `Spacing` scale. Space between sections is larger
+  than space inside them, so related things sit together.
+- **System font only.** No custom fonts.
+- **The bear is the only illustration style.** No stock illustrations, no other
+  mascots, no decorative shapes or blobs.
+
+The mobile-taste skills (Draftbit) are used to review and redesign screens. Where their
+defaults clash with this file, this file wins and nothing new gets installed:
+
+- Styling stays `StyleSheet` + our tokens. No NativeWind, React Native Reusables,
+  Tailwind config or other component kits.
+- Navigation stays as in "Screens": Home, Meditate, Bedtime and Settings tabs. Their
+  "no Settings tab" rule doesn't apply here.
+- Their motion and haptics advice applies only within "Motion" and the gentle-rewards
+  rules below.
+
 ## Themes
 
 - Three themes: **cozy** (light), **dark** and **warm**. All palettes live in

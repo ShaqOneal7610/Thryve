@@ -2,7 +2,6 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
-import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Spacing } from '@/constants/theme';
 import { useHabits } from '@/context/habits';
@@ -23,12 +22,12 @@ export function WinsCard() {
   const { winsBetween } = useHabits();
   const today = startOfDay(new Date());
   const wins = winsBetween(toDayKey(startOfWeek(today)), toDayKey(today));
-  const summary = wins.length
-    ? `${joinWords(wins.map(({ habit, count }) => describeWins(habit, count)))}.`
-    : 'Your wins this week will gather here.';
+  // Nothing to show yet: no placeholder card, the grid ends the screen.
+  if (wins.length === 0) return null;
+  const summary = `${joinWords(wins.map(({ habit, count }) => describeWins(habit, count)))}.`;
 
   return (
-    <Card style={styles.card}>
+    <View style={styles.wins}>
       <View style={styles.header}>
         <Icon name={{ ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' }} size={20} />
         <ThemedText type="headline">Wins this week</ThemedText>
@@ -38,13 +37,14 @@ export function WinsCard() {
           {summary}
         </ThemedText>
       </Animated.View>
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
+  wins: {
     gap: Spacing.sm,
+    paddingTop: Spacing.sm,
   },
   header: {
     flexDirection: 'row',
