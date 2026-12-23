@@ -25,7 +25,7 @@ export default function SettingsScreen() {
         <SettingsGroup title="More">
           <PlainRow
             title="Your rules"
-            detail="Quiet hours, haptics, your data"
+            detail="Quiet hours, vibration, your data"
             onPress={() => router.push('/your-rules')}
           />
         </SettingsGroup>
