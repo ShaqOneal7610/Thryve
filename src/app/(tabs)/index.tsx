@@ -23,6 +23,7 @@ import { SkyHomeHeader } from '@/components/home/sky-home-header';
 import { useWeekParty, type WeekParty } from '@/components/home/use-week-party';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
+import { EdgeFade } from '@/components/ui/edge-fade';
 import { Layout, Spacing } from '@/constants/theme';
 import { useHabits, type TickResult } from '@/context/habits';
 import { usePreferences } from '@/context/preferences';
@@ -34,6 +35,9 @@ import { softSuccess, tickTap, tinyTap } from '@/utils/haptics';
 
 /** The last tick pops and the smile widens before the face falls asleep. */
 const FALL_ASLEEP = 1400;
+
+/** Rows fade over this much as they slide under the small header, and at the bottom bar. */
+const FADE = { top: 28, bottom: 20 };
 
 /** "Week complete. You showed up five days" */
 function weekLine({ count, last }: WeekParty): string {
@@ -112,6 +116,11 @@ export default function HomeScreen() {
     else listOpacity.set(withDelay(COVER_FADE / 2, withTiming(to, { duration: COVER_FADE })));
   }, [covered, reduceMotion, listOpacity]);
   const listFade = useAnimatedStyle(() => ({ opacity: listOpacity.get() }));
+  // Nothing is under the header until it has shrunk all the way.
+  const shrinks = size.full - size.small;
+  const topFade = useAnimatedStyle(() => ({
+    opacity: Math.min(1, Math.max(0, (scrollY.get() - shrinks) / 12)),
+  }));
 
   /** Soft Signature: a fuller tick in a habit's first two weeks, then the light tap. */
   const respond = (habitId: string, result: TickResult) => {
@@ -128,7 +137,8 @@ export default function HomeScreen() {
   const smile = total ? done / total : 0;
   const header = { scrollY, size, smile, mood, label, party: party?.count ?? null };
   // An empty or paused day isn't waiting for anything, so the sun sits a little higher.
-  const climb = empty ? 0.5 : paused ? Math.max(0.25, smile) : smile;
+  // The widest smile needs more room than the hill leaves it, so it rises for a week too.
+  const climb = empty ? 0.5 : party ? Math.max(0.5, smile) : paused ? Math.max(0.25, smile) : smile;
   // Dark icons over a light face or sky, light icons over a dark one.
   const barStyle = ink ? (theme.isDark ? 'dark' : 'light') : theme.isDark ? 'light' : 'dark';
 
@@ -193,6 +203,8 @@ export default function HomeScreen() {
             ))}
           </View>
         </Animated.ScrollView>
+        <EdgeFade from="top" height={FADE.top} style={[{ top: size.small }, topFade]} />
+        <EdgeFade from="bottom" height={FADE.bottom} style={styles.bottomFade} />
       </Animated.View>
 
       {/* No fade when the app opens straight into the night scene. */}
@@ -219,6 +231,9 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingBottom: Spacing.xxl,
+  },
+  bottomFade: {
+    bottom: 0,
   },
   words: {
     marginBottom: 18,

@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HomeGlyph, PlusGlyph, SettingsGlyph } from '@/components/ui/glyphs';
-import { Layout } from '@/constants/theme';
+import { Layout, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -86,6 +86,8 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: Layout.maxContentWidth,
     alignSelf: 'center',
+    // Keeps the Add button clear of the last circle in a long list.
+    paddingTop: Spacing.md,
     paddingHorizontal: Layout.screenPadding,
   },
   // The 26 px icons line up with the text; their 48 px targets hang outside it.

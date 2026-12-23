@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import {
   AccessibilityInfo,
   StyleSheet,
@@ -126,6 +126,13 @@ export function SentenceInput({
     );
   };
 
+  // Where typing carries on: after the words, or in front of the example when there are none.
+  const typed = focused === 'action' ? action : cue.moment;
+  const before =
+    `${cue.lead} ` +
+    (focused === 'action' ? `${cue.moment || PLACEHOLDER.cue}, I\u00A0will ` : '') +
+    (typed.trim() ? typed : '');
+
   const appear = reduceMotion
     ? undefined
     : FadeInDown.duration(280).withInitialValues({ opacity: 0, transform: [{ translateY: 10 }] });
@@ -186,7 +193,59 @@ export function SentenceInput({
             </Animated.View>
           ))}
         </LayoutAnimationConfig>
+        {focused ? <Caret before={before} maxScale={maxScale} /> : null}
       </View>
+    </View>
+  );
+}
+
+/**
+ * The cursor, drawn because the real inputs are see-through. The words before it are laid
+ * out once more, invisibly, to find where they end. It doesn't blink: nothing here does.
+ */
+function Caret({ before, maxScale }: { before: string; maxScale: number }) {
+  const theme = useTheme();
+  const words = useRef<ComponentRef<typeof Text>>(null);
+  const [end, setEnd] = useState<{ x: number; y: number; height: number } | null>(null);
+  // A space at the end of a line isn't measured, so it is swapped for one that is.
+  const text = before.replace(/ $/, '\u00A0');
+
+  useLayoutEffect(() => {
+    if (process.env.EXPO_OS !== 'web') return;
+    // Browsers have no `onTextLayout`.
+    const node = words.current as unknown as HTMLElement;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const last = [...range.getClientRects()].at(-1);
+    const box = node.getBoundingClientRect();
+    if (last) setEnd({ x: last.right - box.left, y: last.top - box.top, height: last.height });
+  }, [text]);
+
+  return (
+    <View style={styles.layer}>
+      <ThemedText
+        ref={words}
+        type="sentence"
+        maxFontSizeMultiplier={maxScale}
+        onTextLayout={({ nativeEvent }) => {
+          const last = nativeEvent.lines.at(-1);
+          if (last) setEnd({ x: last.x + last.width, y: last.y, height: last.height });
+        }}
+        style={styles.unseen}>
+        {text}
+      </ThemedText>
+      {end ? (
+        <View
+          style={[
+            styles.caret,
+            {
+              height: end.height * 0.9,
+              backgroundColor: theme.text,
+              transform: [{ translateX: end.x + 1 }, { translateY: end.y + end.height * 0.05 }],
+            },
+          ]}
+        />
+      ) : null}
     </View>
   );
 }
@@ -222,6 +281,16 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     pointerEvents: 'none',
+  },
+  unseen: {
+    opacity: 0,
+  },
+  caret: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: 3,
+    borderRadius: 1.5,
   },
   marked: {
     textDecorationLine: 'underline',

@@ -77,7 +77,7 @@ export function weekPages(today: DayKey, start: DayKey): number {
 
 /**
  * The Monday a page starts on. Page 0 ends with this week. A habit younger than 15 weeks
- * starts in the first column instead, with room ahead of it and no blank weeks behind it.
+ * starts in the first column instead, with no blank weeks behind it.
  */
 function pageMonday(today: DayKey, page: number, start: DayKey): Date {
   const firstWeek = startOfWeek(fromDayKey(start));
@@ -97,7 +97,7 @@ export function pageTitle(today: DayKey, page: number, start: DayKey): string {
   return `${monthName(from, sameYear ? first : today)} to ${monthName(to, today)}`;
 }
 
-/** 15 weeks, oldest first. */
+/** Up to 15 weeks, oldest first. A younger habit has only the weeks since it started. */
 export function pageWeeks(
   ledger: Ledger,
   habit: Habit,
@@ -106,7 +106,8 @@ export function pageWeeks(
   startedOn?: DayKey
 ): HabitDay[][] {
   const monday = pageMonday(ledger.today, page, start);
-  return Array.from({ length: GRID_WEEKS }, (_, week) =>
+  const sinceThen = Math.floor(daysBetween(toDayKey(monday), ledger.today) / 7) + 1;
+  return Array.from({ length: Math.min(GRID_WEEKS, sinceThen) }, (_, week) =>
     weekOf(ledger, habit, addDays(monday, week * 7), startedOn)
   );
 }

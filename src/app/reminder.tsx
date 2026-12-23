@@ -14,6 +14,7 @@ export default function ReminderSheet() {
   return (
     <SheetContent
       title="Daily reminder"
+      onClose={closeScreen}
       subtitle="Just one a day. Changing it moves your reminder; it never adds another."
       footer={
         <Button

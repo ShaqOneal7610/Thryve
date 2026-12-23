@@ -243,6 +243,7 @@ function Weeks({ habit, start, startedOn, width, wave, openDay, doneWord }: Days
           key={page}
           weeks={weeks}
           today={today}
+          start={start}
           width={width}
           wave={wave}
           onDay={openDay}

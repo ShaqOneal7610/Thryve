@@ -31,7 +31,8 @@ Hard rules:
 
 - **Our own theme tokens only.** Colours from `useTheme()`, type from `Typography`, spacing
   from `Spacing`, radii from `Radius`. No hex values in components or screens.
-- The only gradient is the sky behind the sun or moon (`SkyFill`).
+- The only gradient is the sky behind the sun or moon (`SkyFill`). `EdgeFade` isn't a colour of
+  its own: it fades a scrolling list into the plain background.
 - No bears, sprouts, emerald, amber, stacked cards, glass, streak flames, percentages,
   walls of stats, or a mood picker on Home.
 - One clear focus per screen, and one main action.

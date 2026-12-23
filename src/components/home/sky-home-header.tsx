@@ -143,10 +143,12 @@ export function SkyHomeHeader({
               x={(SUN / 2) * k}
               y={(SUN / 2) * k}
               from={50 * k}
-              to={98 * k}
+              to={92 * k}
               size={30 * k}
               middle={-90}
               step={24}
+              scrollY={scrollY}
+              range={range}
             />
           ) : null}
           <Face size={SUN * k} smile={smile} mood={mood} craters={night} />

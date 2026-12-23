@@ -39,6 +39,7 @@ export default function PauseSheet() {
     return (
       <SheetContent
         title="Paused"
+        onClose={closeScreen}
         subtitle={`${since}${pausedFor && pausedFor !== 'other' ? `, ${reasonLabel(pausedFor).toLowerCase()}` : ''}. Your habits and history are all still here.`}
         footer={
           <Button
@@ -59,6 +60,7 @@ export default function PauseSheet() {
   return (
     <SheetContent
       title="Pause"
+      onClose={closeScreen}
       subtitle="For exams, illness or a trip. Your reminder and weekly targets go quiet and everything is kept. No time limit, always free."
       footer={
         <Button

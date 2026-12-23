@@ -6,6 +6,7 @@ import { PlainRow } from '@/components/ui/plain-row';
 import { SheetContent } from '@/components/ui/sheet-content';
 import { useHabits } from '@/context/habits';
 import { dayCount } from '@/data/sentence';
+import { closeScreen } from '@/utils/close-screen';
 import { softTap } from '@/utils/haptics';
 
 /** Habits that were archived, with their days, ready to come back. */
@@ -13,7 +14,12 @@ export default function ArchivedHabitsSheet() {
   const { archived, daysFor, setHabitActive } = useHabits();
 
   return (
-    <SheetContent title="Archived habits" subtitle={archived.length ? 'Bring one back whenever you like. Its days are still here.' : undefined}>
+    <SheetContent
+      title="Archived habits"
+      onClose={closeScreen}
+      subtitle={
+        archived.length ? 'Bring one back whenever you like. Its days are still here.' : undefined
+      }>
       {archived.length === 0 ? (
         <ThemedText type="body" themeColor="textSecondary">
           Nothing is archived.

@@ -5,13 +5,15 @@ import Animated from 'react-native-reanimated';
 import { countDays, GRID_WEEKS, plural, type HabitDay } from '@/components/habit/days';
 import { growIn } from '@/components/habit/month-faces';
 import { ThemedText } from '@/components/themed-text';
-import type { Palette } from '@/constants/theme';
+import { Spacing, type Palette } from '@/constants/theme';
 import type { HabitCellState } from '@/data/gentle';
 import { useTheme } from '@/hooks/use-theme';
 import type { DayKey } from '@/utils/date';
 
 const CELL = 19;
 const GAP = 4;
+/** Up to this many weeks, a short line fills the space beside the squares. */
+const NEW_WEEKS = 4;
 /** A whole column fades and settles, rather than shrinking towards its middle. */
 const SETTLE = { opacity: 0, transform: [{ translateY: 8 }] };
 
@@ -27,16 +29,18 @@ const fillOf = (theme: Palette, state: HabitCellState) =>
 type WeekGridProps = {
   weeks: HabitDay[][];
   today: DayKey;
+  /** The habit's first day. Squares before it are left out. */
+  start: DayKey;
   width: number;
   wave: boolean;
   onDay: (key: DayKey) => void;
 };
 
 /**
- * Sky: 15 weeks of small squares, one column per week. The squares are too small to press
+ * Sky: up to 15 weeks of small squares, one column per week. The squares are too small to press
  * one by one, so the whole grid is one target that opens the day nearest the finger.
  */
-export function WeekGrid({ weeks, today, width, wave, onDay }: WeekGridProps) {
+export function WeekGrid({ weeks, today, start, width, wave, onDay }: WeekGridProps) {
   const size = Math.floor((width - GAP * (GRID_WEEKS - 1)) / GRID_WEEKS);
   const pitch = size + GAP;
   const counts = countDays(weeks.flat());
@@ -50,16 +54,18 @@ export function WeekGrid({ weeks, today, width, wave, onDay }: WeekGridProps) {
     const point = touch.current;
     touch.current = null;
     if (!point) return openLast();
+    // Beside a young habit's few squares, on the words.
+    if (point.x > weeks.length * pitch + 12) return openLast();
     const at = (position: number, count: number) =>
       Math.min(count - 1, Math.max(0, Math.floor((position + GAP / 2) / pitch)));
-    const { key } = weeks[at(point.x, GRID_WEEKS)][at(point.y, 7)];
+    const { key } = weeks[at(point.x, weeks.length)][at(point.y, 7)];
     onDay(key > today ? today : key);
   };
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Edit a day.${counts.days ? ` ${plural(counts.days, 'day')} done${counts.rests ? ` and ${plural(counts.rests, 'rest day')}` : ''} in these 15 weeks` : ''}`}
+      accessibilityLabel={`Edit a day.${counts.days ? ` ${plural(counts.days, 'day')} done${counts.rests ? ` and ${plural(counts.rests, 'rest day')}` : ''} in ${weeks.length === 1 ? 'this week' : `these ${weeks.length} weeks`}` : ''}`}
       accessibilityHint="Opens the latest day. You can step through the days from there"
       // VoiceOver would otherwise press the middle of the grid.
       onAccessibilityTap={openLast}
@@ -73,11 +79,20 @@ export function WeekGrid({ weeks, today, width, wave, onDay }: WeekGridProps) {
           <Animated.View
             key={week[0].key}
             style={[styles.column, wave && growIn(120 + index * 22, SETTLE)]}>
-            {week.map((day) => (
-              <Square key={day.key} state={day.state} size={size} isToday={day.key === today} />
-            ))}
+            {week.map((day) =>
+              day.key < start ? (
+                <View key={day.key} style={{ width: size, height: size }} />
+              ) : (
+                <Square key={day.key} state={day.state} size={size} isToday={day.key === today} />
+              )
+            )}
           </Animated.View>
         ))}
+        {weeks.length <= NEW_WEEKS ? (
+          <ThemedText type="subhead" themeColor="textSecondary" style={styles.newWords}>
+            {'Just getting started.\nEach square is one day.'}
+          </ThemedText>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -159,6 +174,11 @@ const styles = StyleSheet.create({
   columns: {
     flexDirection: 'row',
     gap: GAP,
+  },
+  newWords: {
+    flex: 1,
+    alignSelf: 'center',
+    marginLeft: Spacing.lg,
   },
   column: {
     gap: GAP,

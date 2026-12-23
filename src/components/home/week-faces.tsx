@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -9,6 +9,7 @@ import Animated, {
   withSequence,
   withSpring,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 
 import { SmallFace } from '@/components/face/face';
@@ -26,17 +27,24 @@ type WeekFacesProps = {
   /** Middle of the fan and the gap between faces, in degrees. 0 is right, 90 is down. */
   middle: number;
   step: number;
+  /** Gone once the header has shrunk, where they would lie over the list. */
+  scrollY: SharedValue<number>;
+  range: number;
 };
 
 /**
  * The week-complete moment: small faces slide out from behind the big one, stay for a
  * breath and slip back. Drawn behind the big face, once.
  */
-export function WeekFaces({ count, middle, step, ...rest }: WeekFacesProps) {
-  if (useReducedMotion()) return null;
+export function WeekFaces({ count, middle, step, scrollY, range, ...rest }: WeekFacesProps) {
+  const reduceMotion = useReducedMotion();
+  const fade = useAnimatedStyle(() => ({
+    opacity: range > 0 ? 1 - Math.min(1, Math.max(0, (scrollY.get() / range) * 2)) : 1,
+  }));
+  if (reduceMotion) return null;
   return (
-    <View
-      style={styles.layer}
+    <Animated.View
+      style={[styles.layer, fade]}
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden>
       {Array.from({ length: count }, (_, index) => (
@@ -47,7 +55,7 @@ export function WeekFaces({ count, middle, step, ...rest }: WeekFacesProps) {
           {...rest}
         />
       ))}
-    </View>
+    </Animated.View>
   );
 }
 

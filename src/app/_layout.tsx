@@ -15,6 +15,9 @@ import { loadSaved, startFresh, StorageKeys, useFailedKeys } from '@/lib/local-s
 
 SplashScreen.preventAutoHideAsync();
 
+/** A sheet opened straight from a link still has Home under it, so closing it is instant. */
+export const unstable_settings = { anchor: '(tabs)' };
+
 export default function RootLayout() {
   // A new key makes AuthProvider read the saved account again.
   const [accountLoad, setAccountLoad] = useState(0);

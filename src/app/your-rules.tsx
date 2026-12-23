@@ -72,6 +72,7 @@ export default function YourRulesSheet() {
   return (
     <SheetContent
       title="Your rules"
+      onClose={closeScreen}
       footer={<Button label="Done" variant="secondary" onPress={closeScreen} />}>
       <SettingsGroup title="Quiet hours">
         <PlainRow
