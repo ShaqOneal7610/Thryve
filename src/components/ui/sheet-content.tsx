@@ -11,7 +11,7 @@ import { useTheme } from '@/hooks/use-theme';
 type SheetContentProps = {
   title: string;
   subtitle?: string;
-  /** Shows an X at the top. Leave it out when another button already closes the sheet. */
+  /** Shows an X at the top. */
   onClose?: () => void;
   /** The one main action, last. */
   footer?: ReactNode;

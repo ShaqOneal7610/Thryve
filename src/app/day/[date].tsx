@@ -37,6 +37,7 @@ export default function DaySheet() {
     return (
       <SheetContent
         title={isDay(date) ? formatLongDate(fromDayKey(date)) : 'This day can’t be opened'}
+        onClose={close}
         subtitle={isDay(date) ? 'This day is still ahead.' : 'Your days are all on the habit page.'}
         footer={done}
       />
@@ -68,15 +69,16 @@ export default function DaySheet() {
   return (
     <SheetContent
       title={`${isToday ? 'Today' : weekday},\n${rest}`}
+      onClose={close}
       subtitle={habit?.title}
       footer={
         <View style={styles.footer}>
           <IconButton label="Previous day" soft disabled={date <= oldest} onPress={() => go(-1)}>
-            <BackGlyph color="text" size={28} />
+            <BackGlyph color="text" size={20} />
           </IconButton>
           <View style={styles.done}>{done}</View>
           <IconButton label="Next day" soft disabled={isToday} onPress={() => go(1)}>
-            <ForwardGlyph color="text" size={28} />
+            <ForwardGlyph color="text" size={20} />
           </IconButton>
         </View>
       }>

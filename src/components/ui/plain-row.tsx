@@ -30,7 +30,7 @@ export function PlainRow({ title, detail, onPress, hint, trailing, wraps }: Plai
           </ThemedText>
         ) : null}
       </View>
-      {trailing ?? (onPress ? <ForwardGlyph color="textSecondary" size={24} /> : null)}
+      {trailing ?? (onPress ? <ForwardGlyph color="textSecondary" size={18} /> : null)}
     </>
   );
   if (!onPress) return <View style={[styles.row, wraps && styles.wrap]}>{content}</View>;

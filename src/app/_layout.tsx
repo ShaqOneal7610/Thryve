@@ -112,7 +112,7 @@ function ThemedRoot({ reloadAccount }: { reloadAccount: () => void }) {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="habits" options={sheet(0.9)} />
             <Stack.Screen name="reminder" options={sheet(0.85, 1)} />
-            <Stack.Screen name="day/[date]" options={sheet(0.62, 1)} />
+            <Stack.Screen name="day/[date]" options={sheet(0.68, 1)} />
             <Stack.Screen name="check-in" options={sheet(0.85, 1)} />
             <Stack.Screen name="account-sign-in" options={sheet(0.6, 1)} />
             <Stack.Screen name="sync-offer" options={sheet(0.6, 1)} />

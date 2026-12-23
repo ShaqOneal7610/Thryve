@@ -57,7 +57,7 @@ export function PeriodTitle({ title, summary, period, first, last, onChange, nam
             label={`Earlier, ${nameOf(period - 1)}`}
             onPress={() => onChange(period - 1)}
             style={styles.arrow}>
-            <BackGlyph color="textQuiet" size={22} />
+            <BackGlyph color="textQuiet" size={16} />
           </IconButton>
         ) : adjustable ? (
           <View style={styles.arrow} />
@@ -67,7 +67,7 @@ export function PeriodTitle({ title, summary, period, first, last, onChange, nam
             label={`Later, ${nameOf(period + 1)}`}
             onPress={() => onChange(period + 1)}
             style={styles.arrow}>
-            <ForwardGlyph color="textQuiet" size={22} />
+            <ForwardGlyph color="textQuiet" size={16} />
           </IconButton>
         ) : null}
       </View>
