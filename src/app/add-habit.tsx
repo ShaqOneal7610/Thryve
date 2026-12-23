@@ -19,12 +19,13 @@ import { ChoiceChips } from '@/components/add-habit/choice-chips';
 import {
   CUES,
   ideaFor,
-  IDEAS,
+  ideasFor,
   restDaysForTarget,
   sameCue,
   savedPlan,
   tidyAction,
   tidyCue,
+  withCue,
 } from '@/components/add-habit/plan-text';
 import { SentenceInput, type Part } from '@/components/add-habit/sentence-input';
 import { ThemedText } from '@/components/themed-text';
@@ -92,8 +93,9 @@ function HabitForm({ habit }: { habit?: Habit }) {
   const { onboarded, firstUsedOn, setOnboarded, setFirstUsedOn } = usePreferences();
 
   const [start] = useState(() => planFor(habit));
-  const [cue, setCue] = useState(start.cue);
-  const [action, setAction] = useState(start.action);
+  // Kept together: leaving the cue field and tapping a chip can happen in the same moment.
+  const [words, setWords] = useState({ cue: start.cue, action: start.action, tapped: false });
+  const { cue, action } = words;
   const [typedTiny, setTypedTiny] = useState(start.tiny);
   const [typedTarget, setTarget] = useState<number | null>(null);
 
@@ -121,6 +123,7 @@ function HabitForm({ habit }: { habit?: Habit }) {
   const tiny = typedTiny ?? existing?.tinyAction ?? idea?.tiny ?? '';
   const target = typedTarget ?? (existing ? targetFor(existing) : start.target);
   const tidy = { cue: tidyCue(cue), action: tidyAction(action) };
+  const ideas = ideasFor(tidy.cue);
   // A habit made before cues existed can still be saved without one.
   const ready = !!titleOf(tidy.action) && (!!tidy.cue.moment || (!!habit && !start.cue.moment));
   const changed =
@@ -171,10 +174,11 @@ function HabitForm({ habit }: { habit?: Habit }) {
   const pickCue = (index: number) => {
     softTap();
     goTo('cue');
-    setCue(CUES[index]);
+    const next = withCue(words, CUES[index], !!habit);
+    setWords(next);
     setPicks((now) => ({ ...now, cue: now.cue + 1 }));
     Keyboard.dismiss();
-    if (!tidy.action) {
+    if (!tidyAction(next.action)) {
       nextPart.current = setTimeout(() => {
         setPart('action');
         moveFocusTo(headingRef);
@@ -184,7 +188,7 @@ function HabitForm({ habit }: { habit?: Habit }) {
   const pickIdea = (index: number) => {
     softTap();
     goTo('action');
-    setAction(IDEAS[index].action);
+    setWords((now) => ({ ...now, action: ideas[index].action, tapped: true }));
     setPicks((now) => ({ ...now, action: now.action + 1 }));
     Keyboard.dismiss();
   };
@@ -220,7 +224,7 @@ function HabitForm({ habit }: { habit?: Habit }) {
     }
 
     const title = titleOf(tidy.action);
-    const words = {
+    const plan = {
       cue: joinCue(tidy.cue),
       tinyAction: tiny.trim() || idea?.tiny || '',
       weeklyTarget: target,
@@ -229,10 +233,10 @@ function HabitForm({ habit }: { habit?: Habit }) {
     let id = renamed ? undefined : idea?.libraryId;
     if (id) {
       // Already on the list, or archived earlier: the same habit, with its days.
-      updateHabit(id, words);
+      updateHabit(id, plan);
       setHabitActive(id, true);
     } else {
-      id = addCustomHabit({ title, ...words });
+      id = addCustomHabit({ title, ...plan });
     }
 
     // Older versions started three habits before setup was finished. Nobody chose those.
@@ -298,9 +302,12 @@ function HabitForm({ habit }: { habit?: Habit }) {
           actionRef={actionRef}
           onChangeCue={(moment) =>
             // Starting over also drops a "When" that came with a chip.
-            setCue((now) => ({ lead: moment ? now.lead : 'After', moment }))
+            setWords((now) => ({
+              ...now,
+              cue: { lead: moment ? now.cue.lead : 'After', moment },
+            }))
           }
-          onChangeAction={setAction}
+          onChangeAction={(text) => setWords((now) => ({ ...now, action: text, tapped: false }))}
           onPick={(next) => {
             goTo(next);
             (next === 'cue' ? cueRef : actionRef).current?.focus();
@@ -312,8 +319,11 @@ function HabitForm({ habit }: { habit?: Habit }) {
           }}
           onBlur={(left) => {
             setFocused((now) => (now === left ? null : now));
-            if (left === 'cue') setCue(tidyCue);
-            else setAction(tidyAction);
+            setWords((now) =>
+              left === 'cue'
+                ? withCue(now, tidyCue(now.cue), !!habit)
+                : { ...now, action: tidyAction(now.action) }
+            );
           }}
           onLayout={scroll.onSentence}
         />
@@ -334,13 +344,17 @@ function HabitForm({ habit }: { habit?: Habit }) {
               selected={CUES.findIndex((item) => sameCue(item, tidy.cue))}
               onSelect={pickCue}
             />
-          ) : (
+          ) : ideas.length > 0 ? (
             <ChoiceChips
               label={heading}
-              choices={IDEAS.map((item) => item.action)}
-              selected={IDEAS.findIndex((item) => item === ideaFor(action))}
+              choices={ideas.map((item) => item.action)}
+              selected={ideas.findIndex((item) => item === ideaFor(action, ideas))}
               onSelect={pickIdea}
             />
+          ) : (
+            <ThemedText type="body" themeColor="textSecondary">
+              Something small you can do right then.
+            </ThemedText>
           )}
         </Animated.View>
         {existing ? (
