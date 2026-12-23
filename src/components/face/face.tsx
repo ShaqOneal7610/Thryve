@@ -99,7 +99,8 @@ export function FaceFeatures({
 
   return (
     <LayoutAnimationConfig skipEntering skipExiting>
-      <View style={StyleSheet.absoluteFill}>
+      {/* Kept as a real view on phones, so the skip above has something to hold on to. */}
+      <View collapsable={false} style={StyleSheet.absoluteFill}>
         {mood === 'asleep' ? (
           <Animated.View key="asleep" {...swap}>
             {[sleep.left, sleep.right, sleep.mouth].map((quad, index) => (

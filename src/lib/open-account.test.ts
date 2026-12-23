@@ -57,3 +57,14 @@ test('a session that never answers does not hold the app up', async () => {
   const opened = await openAccount(load, () => new Promise<string>(() => {}), 20);
   assert.deepEqual(opened, { saved, session: null, asGuest: false });
 });
+
+test('once the person chooses again, it saves, and the unreadable text is still kept', async () => {
+  const { data, safe, load } = store('{broken');
+  await openAccount(load, async () => null);
+  // What `chosen` in context/auth.tsx does before saving.
+  await safe.loadSaved(KEY);
+  assert.equal(await safe.startFresh(KEY), true);
+  await safe.saveJson(KEY, saved);
+  assert.equal(data.get(KEY), JSON.stringify(saved));
+  assert.equal(data.get(`${KEY}:backup`), '{broken');
+});

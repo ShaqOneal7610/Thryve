@@ -15,7 +15,7 @@ import {
 import { useHabits } from '@/context/habits';
 import { withoutMoods } from '@/data/merge';
 import { buildEmpty } from '@/data/seed';
-import { loadSaved, saveJson, StorageKeys } from '@/lib/local-store';
+import { loadSaved, saveJson, startFresh, StorageKeys } from '@/lib/local-store';
 import { openAccount } from '@/lib/open-account';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import {
@@ -40,6 +40,8 @@ type AuthState = {
   session: Session | null;
   email: string | null;
   choice: AccountChoice | null;
+  /** There was a saved sign-in, but it couldn't be read: they can sign in again. */
+  signInLost: boolean;
   /** Whether this phone's habits are synced to the account. */
   syncOn: boolean;
   /** Whether check-ins (mood) sync too. Off unless the person turns it on. */
@@ -89,9 +91,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [moodBackupOn, setMoodBackupOn] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
-  // Opened as a guest because the saved sign-in couldn't be read. Not saved over the real
-  // one, unless the person then signs in or changes something.
-  const untouchedGuest = useRef(false);
+  // Opened as a guest because the saved sign-in couldn't be read. Nothing is saved over the
+  // real one until the person signs in, signs out or changes a sync choice themselves.
+  const [signInLost, setSignInLost] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -101,7 +103,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     ).then(({ saved, session: current, asGuest }) => {
       if (cancelled) return;
       if (asGuest) {
-        untouchedGuest.current = true;
+        setSignInLost(true);
         setChoice('guest');
       }
       if (saved) {
@@ -122,11 +124,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
-    if (untouchedGuest.current && choice === 'guest' && !syncOn && !moodBackupOn) return;
-    untouchedGuest.current = false;
+    if (!hydrated || signInLost) return;
     saveJson(StorageKeys.account, { choice, syncOn, moodBackupOn } satisfies SavedAccount);
-  }, [hydrated, choice, syncOn, moodBackupOn]);
+  }, [hydrated, signInLost, choice, syncOn, moodBackupOn]);
 
   // Every write to the account goes through this queue, one at a time, so a push that's
   // still on the network can't land after a delete and bring the deleted data back.
@@ -150,7 +150,17 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [userId, syncOn, moodBackupOn, habitsHydrated, snapshot]);
 
   const value = useMemo<AuthState>(() => {
+    // The person chose something, so it may be saved again. Text that still can't be read is
+    // copied to its backup first; if that fails, the store keeps refusing to replace it.
+    const chosen = async () => {
+      if (!signInLost) return;
+      await loadSaved(StorageKeys.account);
+      await startFresh(StorageKeys.account);
+      setSignInLost(false);
+    };
+
     const signedIn = (): SignInResult => {
+      chosen();
       const wasGuest = choice === 'guest';
       setChoice('account');
       return { ok: true, wasGuest };
@@ -173,6 +183,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         const merged = remote ? mergeIn(moodBackupOn ? remote : withoutMoods(remote)) : snapshot;
         await enqueue(() => pushSnapshot(user.id, merged, { includeMoods: moodBackupOn }));
         setSyncOn(true);
+        chosen();
         return true;
       } catch {
         return false;
@@ -185,9 +196,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
       session,
       email: session?.user.email ?? null,
       choice,
+      signInLost,
       syncOn,
       moodBackupOn,
-      turnOnMoodBackup: () => setMoodBackupOn(true),
+      turnOnMoodBackup: () => {
+        chosen();
+        setMoodBackupOn(true);
+      },
       turnOffMoodBackup: async () => {
         if (!userId) {
           if (!syncOn) {
@@ -225,7 +240,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
         resetTo(cleared);
         return { ok: true };
       },
-      continueAsGuest: () => setChoice('guest'),
+      continueAsGuest: () => {
+        chosen();
+        setChoice('guest');
+      },
       signInWithGoogle: async () => {
         if (!supabase) return notConfigured;
         const redirectTo = authRedirectUri();
@@ -274,8 +292,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
       },
       completeFromCode,
       startSync,
-      keepOnPhoneOnly: () => setSyncOn(false),
+      keepOnPhoneOnly: () => {
+        chosen();
+        setSyncOn(false);
+      },
       signOut: async () => {
+        chosen();
         await supabase?.auth.signOut();
         setSyncOn(false);
         setChoice('guest');
@@ -290,7 +312,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         return { ok: true };
       },
     };
-  }, [hydrated, session, userId, choice, syncOn, moodBackupOn, snapshot, mergeIn, resetTo]);
+  }, [hydrated, signInLost, session, userId, choice, syncOn, moodBackupOn, snapshot, mergeIn, resetTo]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -11,8 +11,8 @@ import { useAuth } from '@/context/auth';
  * account; everyone else never sees it, because sign-in is hidden in version 1.
  */
 export function AccountSetting() {
-  const { session, choice, email, syncOn, startSync, signOut } = useAuth();
-  if (!session && choice !== 'account') return null;
+  const { session, choice, signInLost, email, syncOn, startSync, signOut } = useAuth();
+  if (!session && choice !== 'account' && !signInLost) return null;
 
   return (
     <SettingsGroup title="Account">
