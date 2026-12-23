@@ -86,7 +86,7 @@ streaks, reminders or check-ins. These rules are hard rules:
 2. Never show "almost", "so close", "1 more to go" or any near-miss message. An unfinished
    week ends in silence.
 3. No daily streak that resets to zero anywhere in the app. Use the weekly target and the
-   "Days you showed up" count, which never goes down.
+   "Days you showed up" count, which never drops because of a missed day.
 4. No red, no "streak lost", no failure graphics, no sad or worried face. The face reacts
    to time of day and to what was done, never to what wasn't.
 5. Rest days, editing a past day, Pause and the tiny version are free forever and never
@@ -114,9 +114,11 @@ How the rules map to the model (`src/types/habits.ts`):
 - Paused days are left out of the weekly target and shown as snow.
 - A sealed week is always celebrated once: a week finished away from Home waits for the next
   visit, into the week after.
-- `showedUpDays` and `comebackDays` only ever grow; undoing a tick never lowers them.
-- A comeback is the first tick after a quiet day (not paused, not repaired). Never say how
-  many days were quiet.
+- A habit's day count never drops because of a missed day. Undoing a tick does lower it: that
+  day wasn't done. The saved `showedUpDays` and `comebackDays` lists still only ever grow.
+- A comeback is the first tick after two or more quiet days in a row. Rest, repaired and
+  paused days aren't quiet: they are stepped over. Never say how many days were quiet.
+- Sky rest days have no mark of their own, only the soft fill. Screen readers say "rest day".
 - The support card (988) appears only when 10 of the last 14 check-in days were mood 0 or
   1, and stays away 14 days after "Not now". Never from a single day.
 - Seed history for screenshots: `src/data/seed.ts` (Settings > Your rules > Developer

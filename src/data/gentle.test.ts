@@ -6,7 +6,6 @@ import {
   cueDoingTheWork,
   habitWeekRow,
   isComebackDay,
-  isSlipMorning,
   weekSummary,
   type Ledger,
 } from '@/data/gentle';
@@ -202,13 +201,32 @@ describe('habit rows across changes', () => {
   });
 });
 
-test('a fresh install is no comeback or slip; a tick after a gap still is', () => {
-  const fresh = ledgerOf({}, '2026-12-18', { h: '2026-12-18' });
-  assert.equal(isSlipMorning(fresh, []), false);
-  assert.equal(isComebackDay(fresh, [], '2026-12-18'), false);
-  const back = ledgerOf({ '2026-12-14': ['h'] }, '2026-12-18', { h: '2026-12-14' });
-  assert.equal(isSlipMorning(back, ['2026-12-14']), true);
-  assert.equal(isComebackDay(back, ['2026-12-14'], '2026-12-18'), true);
+describe('a comeback', () => {
+  /** One tick on the first day, then a tick on `day`. */
+  const isBack = (day: string, patch: Partial<Ledger> = {}, first = '2026-12-14') =>
+    isComebackDay(ledgerOf({ [first]: ['h'] }, day, { h: first }, patch), [first], day);
+
+  test('is never the first day', () => {
+    const fresh = ledgerOf({}, '2026-12-18', { h: '2026-12-18' });
+    assert.equal(isComebackDay(fresh, [], '2026-12-18'), false);
+  });
+  test('needs two quiet days, and the first two days off are rest days', () => {
+    assert.equal(isBack('2026-12-15'), false);
+    assert.equal(isBack('2026-12-17'), false, 'two rest days');
+    assert.equal(isBack('2026-12-18'), false, 'one quiet day');
+    assert.equal(isBack('2026-12-19'), true, 'two quiet days');
+  });
+  test('steps over rest days, so a new week does not hide a long gap', () => {
+    assert.equal(isBack('2026-12-21', {}, '2026-12-17'), false, 'one quiet day, a Sunday');
+    assert.equal(isBack('2026-12-23', {}, '2026-12-17'), false, 'then only rest days');
+    assert.equal(isBack('2026-12-24', {}, '2026-12-17'), true, 'and a second quiet day');
+    assert.equal(isBack('2026-12-29'), true, 'two weeks away, back on a Tuesday');
+  });
+  test('does not count paused or repaired days', () => {
+    const pauses = [{ id: 'p', start: '2026-12-15', end: '2026-12-27' }];
+    assert.equal(isBack('2026-12-28', { pauses }), false);
+    assert.equal(isBack('2026-12-19', { repaired: ['2026-12-17'] }), false);
+  });
 });
 
 test('weeks across a month end and a clock change have seven distinct days', () => {

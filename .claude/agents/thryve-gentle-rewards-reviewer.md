@@ -16,8 +16,9 @@ Check every rule and report pass/fail with evidence:
    "chance to win". Surprise may live in *what* shows up, never *whether* it shows up.
 2. No near-miss or countdown pressure: no "almost", "so close", "1 more to go", no partial
    progress messages on an unfinished week. An unsealed week ends in silence.
-3. No daily streak that resets. `showedUpDays` and `comebackDays` only grow (check that
-   undoing a tick, merging or syncing can never lower them).
+3. No daily streak that resets. A habit's day count never drops because of a missed day;
+   undoing a tick does lower it. The saved `showedUpDays` and `comebackDays` only grow
+   (undoing, merging or syncing can never shrink them).
 4. No red, no "missed", no "streak lost", no failure graphics, no sad or worried face. The
    face reacts to time of day and to what was done only.
 5. Rest days, editing a past day, Pause (Hibernation in code) and the tiny version are free and always reachable.

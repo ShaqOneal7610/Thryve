@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { DayChoices } from '@/components/habit/day-choices';
-import { habitStart } from '@/components/habit/days';
+import { habitStart, STATE_WORDS } from '@/components/habit/days';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { BackGlyph, ForwardGlyph } from '@/components/ui/glyphs';
@@ -13,8 +13,9 @@ import { Tick } from '@/components/ui/tick';
 import { Spacing } from '@/constants/theme';
 import { useHabits } from '@/context/habits';
 import { activitySource, describeActivity } from '@/data/activity';
+import { habitWeekRow } from '@/data/gentle';
 import { useTheme } from '@/hooks/use-theme';
-import { formatLongDate, fromDayKey, shiftDay, toDayKey, type DayKey } from '@/utils/date';
+import { formatLongDate, fromDayKey, shiftDay, startOfWeek, toDayKey, type DayKey } from '@/utils/date';
 import { closeScreen as close } from '@/utils/close-screen';
 import { softTap, tinyTap } from '@/utils/haptics';
 
@@ -29,7 +30,7 @@ const isDay = (value: string | undefined): value is DayKey =>
 export default function DaySheet() {
   const theme = useTheme();
   const { date, habit: habitId } = useLocalSearchParams<{ date: string; habit?: string }>();
-  const { library, ledger, startedOn, completedOn, tinyOn } = useHabits();
+  const { library, ledger, startedOn } = useHabits();
   const { today } = ledger;
   // "Close", since "Done" is one of the choices above it.
   const done = <Button label="Close" onPress={close} />;
@@ -55,14 +56,15 @@ export default function DaySheet() {
     const next = shiftDay(date, days);
     router.setParams({ date: next });
     // The arrow keeps the focus, so the new day is said out loud.
-    const state = !habit
-      ? ''
-      : tinyOn(next).includes(habit.id)
-        ? ', tiny version done'
-        : completedOn(next).includes(habit.id)
-          ? ', done'
-          : ', not logged';
-    AccessibilityInfo.announceForAccessibility(`${formatLongDate(fromDayKey(next))}${state}`);
+    const state =
+      habit &&
+      habitWeekRow(ledger, habit, startOfWeek(fromDayKey(next)), startedOn[habit.id]).cells.find(
+        (cell) => cell.key === next
+      )?.state;
+    const words = state ? (STATE_WORDS[state] ?? 'not logged') : null;
+    AccessibilityInfo.announceForAccessibility(
+      [formatLongDate(fromDayKey(next)), words].filter(Boolean).join(', ')
+    );
   };
 
   return (

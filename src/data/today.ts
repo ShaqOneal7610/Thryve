@@ -22,7 +22,7 @@ export type HomeMoment = {
   done: number;
   total: number;
   paused?: boolean;
-  /** The first tick today came after a quiet day. */
+  /** The first tick today came after two or more quiet days. */
   cameBack?: boolean;
   goEasy?: boolean;
 };

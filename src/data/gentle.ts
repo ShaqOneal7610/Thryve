@@ -5,7 +5,7 @@
  * - A rest day counts as done; up to N open past days a week quietly become rest days.
  * - A tiny day counts exactly like a done day.
  * - Paused (Hibernation) days are left out of the weekly target.
- * - Counts like "days you showed up" and "comebacks" only ever grow (stored elsewhere).
+ * - No count ever drops because of a missed day. Only undoing a tick lowers a habit's count.
  * - Nothing here ever describes what someone didn't do.
  */
 
@@ -217,24 +217,33 @@ export function mondayWeeksAgo(today: DayKey, weeksAgo: number): Date {
   return addDays(startOfWeek(fromDayKey(today)), -7 * weeksAgo);
 }
 
-// ─── Comebacks and slips ────────────────────────────────────────────────────
+// ─── Comebacks and gaps ─────────────────────────────────────────────────────
+
+/** Quiet days in a row before a tick counts as a comeback. */
+const COMEBACK_QUIET_DAYS = 2;
 
 /**
- * True when `day` would be a comeback: someone has shown up before, and the day before
- * was a gap (not paused, not repaired). Never says how long the gap was.
+ * True when `day` would be a comeback: someone has shown up before, and at least two quiet
+ * days came since. Rest, repaired and paused days aren't quiet: they are stepped over, so
+ * they neither count nor hide the quiet days around them. Never says how long the gap was.
  */
 export function isComebackDay(ledger: Ledger, showedUpDays: DayKey[], day: DayKey): boolean {
-  const before = shiftDay(day, -1);
-  if (showedUpOn(ledger, before)) return false;
-  if (isPausedDay(ledger.pauses, before) || ledger.repaired.includes(before)) return false;
-  return showedUpDays.some((shown) => shown < before);
-}
-
-/** The first open of Home after a quiet day, before anything is ticked today. */
-export function isSlipMorning(ledger: Ledger, showedUpDays: DayKey[]): boolean {
-  if (showedUpOn(ledger, ledger.today)) return false;
-  if (currentPause(ledger.pauses, ledger.today)) return false;
-  return isComebackDay(ledger, showedUpDays, ledger.today);
+  const lastShown = showedUpDays.reduce<DayKey | undefined>(
+    (last, shown) =>
+      shown < day && showedUpOn(ledger, shown) && (!last || shown > last) ? shown : last,
+    undefined
+  );
+  if (!lastShown) return false;
+  let quiet = 0;
+  let monday = startOfWeek(fromDayKey(day));
+  while (toDayKey(addDays(monday, 6)) > lastShown) {
+    quiet += weekSummary(ledger, monday).days.filter(
+      ({ key, state }) => state === 'open' && key > lastShown && key < day
+    ).length;
+    monday = addDays(monday, -7);
+    if (quiet >= COMEBACK_QUIET_DAYS) return true;
+  }
+  return false;
 }
 
 /** Days in a row (before today) a habit hasn't been ticked. Paused days end the count. */

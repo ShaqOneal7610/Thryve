@@ -141,7 +141,8 @@ export function describeCounts({ days, rests, paused }: DayCounts): string {
     .join(', ');
 }
 
-const STATE_WORDS: Record<HabitCellState, string | null> = {
+/** How a day's state is said by screen readers. */
+export const STATE_WORDS: Record<HabitCellState, string | null> = {
   done: 'done',
   tiny: 'done, tiny version',
   rest: 'rest day',

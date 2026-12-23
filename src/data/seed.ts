@@ -3,8 +3,7 @@
  *
  * Includes sealed weeks (rest days filling the gaps), tiny days, a full Hibernation week
  * (exams), a few quiet stretches followed by comebacks, and some low check-ins (but not
- * enough to bring up the support card). Yesterday stays quiet and today has one tick, so
- * Home opens on a Comeback Hug.
+ * enough to bring up the support card). Yesterday is a rest day and today has one tick.
  *
  * Load it from Settings > Your rules > Developer.
  */
@@ -28,7 +27,7 @@ const WEEKS: { breathing: string; walk: string; phone: string; note?: string }[]
   { breathing: 'dddd.d.', walk: 'd.dd.d.', phone: 'ddd.dd.', note: 'sealed' },
   { breathing: 'dd.dd.d', walk: 'd..d..d', phone: '.d.d..d', note: 'sealed with two rest days' },
   { breathing: 'd....dd', walk: 'd.....d', phone: '.....d.', note: 'quiet, then a comeback' },
-  { breathing: 'd...dd.', walk: '....d..', phone: 'd....t.', note: 'comeback on Friday' },
+  { breathing: 'd...dd.', walk: '....d..', phone: 'd....t.', note: 'one quiet day, so no comeback' },
   { breathing: 'dtd.dd.', walk: 't.dd.d.', phone: 'dd.td..', note: 'sealed, with tiny days' },
   { breathing: '.......', walk: '.......', phone: '.......', note: 'hibernation: exams' },
   { breathing: 'dddtdd.', walk: 'd.ddd..', phone: 'dd.dd..', note: 'sealed' },

@@ -412,7 +412,7 @@ export function HabitsProvider({ children }: PropsWithChildren) {
     };
 
     const unlog = (day: DayKey, habitId: string): TickResult => {
-      // Undoing a tick never lowers the counts: they only go up.
+      // The habit's own count drops with its tick. The two saved lists never shrink.
       setData((current) => ({
         ...current,
         manualLog: removeFrom(current.manualLog, day, habitId),
