@@ -175,7 +175,7 @@ function WeekList({ today, since }: { today: Date; since: Date | null }) {
  * snow), for people who started with the quiz. Each line shows during that one visit only.
  */
 function ExtraIntros({ weeks }: { weeks: WeekSummary[] }) {
-  const { habits, ledger, startedOn } = useHabits();
+  const { habitsInWeek, ledger, startedOn } = useHabits();
   const { firstUsedOn, seenExtras, setSeenExtras, showWeekSeals } = usePreferences();
   // What had been introduced when this visit started: lines shown now stay for the visit.
   const [seenBefore] = useState(seenExtras);
@@ -183,7 +183,7 @@ function ExtraIntros({ weeks }: { weeks: WeekSummary[] }) {
   const present = new Set<GridExtra>();
   for (const week of weeks) {
     if (showWeekSeals && week.sealed) present.add('seal');
-    for (const habit of habits) {
+    for (const habit of habitsInWeek(week.monday)) {
       const row = habitWeekRow(ledger, habit, week.monday, startedOn[habit.id]);
       if (row.cells.some((cell) => cell.state === 'rest')) present.add('rest');
       if (row.cells.some((cell) => cell.state === 'paused')) present.add('snow');
@@ -306,7 +306,7 @@ function DayTile({
   mark: DayMark;
 }) {
   const theme = useTheme();
-  const { levelOn, completedOn, habits, pauses } = useHabits();
+  const { levelOn, completedOn, habitCountOn, pauses } = useHabits();
   const key = toDayKey(date);
   const isFuture = date > today;
   const isToday = key === toDayKey(today);
@@ -363,7 +363,7 @@ function DayTile({
           ? `${formatLongDate(date)}: paused`
           : shown
             ? `${formatLongDate(date)}: ${MARKS[shown].label}`
-            : `${formatLongDate(date)}: ${completedOn(key).length} of ${habits.length} habits`
+            : `${formatLongDate(date)}: ${completedOn(key).length} of ${habitCountOn(key)} habits`
       }
       accessibilityHint="Opens this day"
       onPress={() => openDay(date)}

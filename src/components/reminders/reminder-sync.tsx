@@ -1,23 +1,24 @@
 import { useEffect } from 'react';
 
-import { useReminderPermission, useReminderPlan } from '@/components/reminders/use-reminder-plan';
-import { syncReminder } from '@/lib/reminder-scheduler';
+import { useReminderPermission, useReminderPlans } from '@/components/reminders/use-reminder-plan';
+import { planKey, syncReminder } from '@/lib/reminder-scheduler';
 
 /**
- * Keeps the one scheduled reminder in step with the user's habits and settings. Mounted
- * once at the root. Renders nothing.
+ * Keeps the scheduled reminders in step with the user's habits and settings. Mounted once
+ * at the root. Renders nothing.
  */
 export function ReminderSync() {
-  const plan = useReminderPlan();
+  const { plans, due, now } = useReminderPlans();
   // Permission is part of the key, so a fresh "Allow" schedules straight away.
   const { granted } = useReminderPermission();
-  const key = `${granted}|${plan ? `${plan.at.getTime()}|${plan.body}` : 'none'}`;
+  const key = `${granted}|${planKey(plans, due)}`;
 
   useEffect(() => {
-    syncReminder(plan);
-    // The key captures everything about the plan that matters.
+    syncReminder(plans, due);
+    // The key captures everything about the plans that matters. `now` moves every minute and
+    // on foreground, which retries a sync that failed; an unchanged one does nothing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, now]);
 
   return null;
 }

@@ -27,7 +27,7 @@ const MAX_SQUARE = 38;
 export default function HabitDetailSheet() {
   const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { library, ledger, startedOn } = useHabits();
+  const { library, ledger, startedOn, daysFor } = useHabits();
   const {
     reminderOn,
     reminderOffIds,
@@ -112,7 +112,7 @@ export default function HabitDetailSheet() {
         </View>
       </Card>
 
-      <DaysShowedUpCard />
+      <DaysShowedUpCard count={daysFor(habit.id).count} />
 
       {offerFade ? (
         <Card style={styles.card}>

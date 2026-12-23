@@ -19,31 +19,34 @@ export default function AppTabs() {
   return (
     <Tabs style={[styles.root, { backgroundColor: theme.background }]}>
       <TabSlot style={styles.slot} />
-      <View
-        style={[
-          styles.bar,
-          { backgroundColor: theme.background, paddingBottom: Math.max(24, insets.bottom + 8) },
-        ]}>
-        <TabList style={styles.tabs}>
+      <TabList asChild>
+        <View
+          style={{
+            // One plain object: the router's slot doesn't take a list of styles.
+            ...styles.bar,
+            backgroundColor: theme.background,
+            paddingBottom: Math.max(24, insets.bottom + 8),
+          }}>
+          {/* The router only finds triggers that sit directly in here. */}
           <TabTrigger name="index" href="/" asChild>
-            <TabButton label="Home" glyph={HomeGlyph} />
+            <TabButton label="Home" glyph={HomeGlyph} first />
           </TabTrigger>
           <TabTrigger name="settings" href="/settings" asChild>
             <TabButton label="Settings" glyph={SettingsGlyph} />
           </TabTrigger>
-        </TabList>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Add habit"
-          onPress={() => router.push('/add-habit')}
-          style={({ pressed }) => [
-            styles.add,
-            { backgroundColor: theme.accent },
-            pressed && styles.pressed,
-          ]}>
-          <PlusGlyph color={theme.onAccent} size={24} />
-        </Pressable>
-      </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add habit"
+            onPress={() => router.push('/add-habit')}
+            style={({ pressed }) => [
+              styles.add,
+              { backgroundColor: theme.accent },
+              pressed && styles.pressed,
+            ]}>
+            <PlusGlyph color={theme.onAccent} size={24} />
+          </Pressable>
+        </View>
+      </TabList>
     </Tabs>
   );
 }
@@ -51,10 +54,11 @@ export default function AppTabs() {
 type TabButtonProps = Omit<TabTriggerSlotProps, 'ref' | 'children'> &
   Pick<ComponentProps<typeof Pressable>, 'ref'> & {
     label: string;
+    first?: boolean;
     glyph: (props: { color: string; selected: boolean }) => React.ReactNode;
   };
 
-function TabButton({ label, glyph: Glyph, isFocused, ...props }: TabButtonProps) {
+function TabButton({ label, glyph: Glyph, first, isFocused, ...props }: TabButtonProps) {
   const theme = useTheme();
   return (
     <Pressable
@@ -62,7 +66,7 @@ function TabButton({ label, glyph: Glyph, isFocused, ...props }: TabButtonProps)
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={{ selected: isFocused }}
-      style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.tab, first && styles.first, pressed && styles.pressed]}>
       <Glyph color={isFocused ? theme.text : theme.tabIdle} selected={!!isFocused} />
     </Pressable>
   );
@@ -78,17 +82,16 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     width: '100%',
     maxWidth: Layout.maxContentWidth,
     alignSelf: 'center',
     paddingHorizontal: Layout.screenPadding,
   },
-  tabs: {
-    flexDirection: 'row',
-    gap: 8,
-    // The 26 px icons line up with the text; their 48 px targets hang outside it.
+  // The 26 px icons line up with the text; their 48 px targets hang outside it.
+  first: {
     marginLeft: -12,
+    marginRight: 8,
   },
   tab: {
     width: 48,
@@ -96,6 +99,7 @@ const styles = StyleSheet.create({
     padding: 11,
   },
   add: {
+    marginLeft: 'auto',
     width: 56,
     height: 56,
     borderRadius: 28,

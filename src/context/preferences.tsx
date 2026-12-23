@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -11,7 +12,8 @@ import { paletteFor, resolveThemeName, type Palette, type ThemeName } from '@/co
 import type { QuizAnswers } from '@/data/quiz';
 import { defaultReminder, type Reminder } from '@/data/reminders';
 import { useIsNight } from '@/hooks/use-clock';
-import { loadJson, saveJson, StorageKeys } from '@/lib/local-store';
+import { loadSaved, saveJson, startFresh, StorageKeys } from '@/lib/local-store';
+import { fillDefaults } from '@/lib/safe-store';
 import type { PauseReason } from '@/types/habits';
 import type { DayKey } from '@/utils/date';
 import { setHapticsEnabled } from '@/utils/haptics';
@@ -101,6 +103,14 @@ type Preferences = SavedPreferences &
     isCardDismissed: (card: HomeCard, day: DayKey) => boolean;
     /** True once saved choices have been read from the phone. */
     hydrated: boolean;
+    /** Saved choices couldn't be opened. `hydrated` stays false, so nothing is saved. */
+    loadFailed: boolean;
+    retryLoad: () => Promise<void>;
+    /**
+     * Keeps a copy of what couldn't be opened and starts from the defaults. False if it
+     * can't. `onboarded` skips first-launch setup for someone whose habits are still here.
+     */
+    startFreshPreferences: (options: { onboarded: boolean }) => Promise<boolean>;
     colors: Palette;
   };
 
@@ -113,25 +123,48 @@ const PreferencesContext = createContext<Preferences | null>(null);
 export function PreferencesProvider({ children }: PropsWithChildren) {
   const [saved, setSaved] = useState<SavedPreferences>(DEFAULTS);
   const [hydrated, setHydrated] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const night = useIsNight();
 
+  const load = useCallback(
+    () =>
+      loadSaved<Partial<SavedPreferences>>(StorageKeys.preferences).then((result) => {
+        // Never carry on without data that is there but didn't open: saving would replace it.
+        if (result.status === 'failed') {
+          setLoadFailed(true);
+          return;
+        }
+        if (result.status === 'ok') {
+          const stored = result.value;
+          setSaved({
+            // Older saves are missing newer fields; the defaults fill them in.
+            ...fillDefaults(DEFAULTS, stored),
+            // Cozy, dark and warm are gone: anyone who had one starts on Ink.
+            themeName: resolveThemeName(stored.themeName),
+            quizAnswers: stored.quizAnswers
+              ? { ...stored.quizAnswers, theme: resolveThemeName(stored.quizAnswers.theme) }
+              : null,
+          });
+        }
+        setLoadFailed(false);
+        setHydrated(true);
+      }),
+    []
+  );
+
   useEffect(() => {
-    loadJson<Partial<SavedPreferences>>(StorageKeys.preferences).then((stored) => {
-      // Older saves are missing newer fields; the defaults fill them in.
-      if (stored) {
-        setSaved({
-          ...DEFAULTS,
-          ...stored,
-          // Cozy, dark and warm are gone: anyone who had one starts on Ink.
-          themeName: resolveThemeName(stored.themeName),
-          quizAnswers: stored.quizAnswers
-            ? { ...stored.quizAnswers, theme: resolveThemeName(stored.quizAnswers.theme) }
-            : null,
-        });
-      }
-      setHydrated(true);
-    });
-  }, []);
+    load();
+  }, [load]);
+
+  const startFreshPreferences = useCallback(
+    async ({ onboarded }: { onboarded: boolean }) => {
+      if (!(await startFresh(StorageKeys.preferences))) return false;
+      setSaved({ ...DEFAULTS, onboarded });
+      await load();
+      return true;
+    },
+    [load]
+  );
 
   useEffect(() => {
     if (hydrated) saveJson(StorageKeys.preferences, saved);
@@ -158,9 +191,12 @@ export function PreferencesProvider({ children }: PropsWithChildren) {
         })),
       isCardDismissed: (card, day) => saved.dismissedCards[card] === day,
       hydrated,
+      loadFailed,
+      retryLoad: load,
+      startFreshPreferences,
       colors: paletteFor(saved.themeName, night),
     };
-  }, [saved, hydrated, night]);
+  }, [saved, hydrated, loadFailed, load, startFreshPreferences, night]);
 
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
 }

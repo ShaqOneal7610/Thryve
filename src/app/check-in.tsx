@@ -8,7 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Layout, Radius, Spacing } from '@/constants/theme';
 import { useHabits } from '@/context/habits';
-import { feelingWords, moods } from '@/data/check-ins';
+import { feelingWords, moods, newCheckIn } from '@/data/check-ins';
 import { isRoughMood, needsSupportCard } from '@/data/gentle';
 import { pickSuggestion, type Suggestion } from '@/data/suggestions';
 import { usePreferences } from '@/context/preferences';
@@ -49,10 +49,9 @@ export default function CheckInSheet() {
 
   const save = () => {
     if (!mood) return;
-    const now = new Date();
-    const entry = { id: 'new', day, minutes: now.getHours() * 60 + now.getMinutes(), mood, words };
+    const entry = newCheckIn({ day, mood, words });
     addCheckIn({ day, mood, words });
-    const today = toDayKey(now);
+    const today = toDayKey(new Date());
     if (needsSupportCard([...checkIns, entry], today, supportDismissedOn)) {
       setFollowUp({ kind: 'support' });
     } else if (!isToday) {

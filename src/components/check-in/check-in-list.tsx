@@ -7,7 +7,7 @@ import { Icon } from '@/components/ui/icon';
 import { GroupedList } from '@/components/ui/list-row';
 import { Spacing } from '@/constants/theme';
 import { useHabits } from '@/context/habits';
-import { moodLabel } from '@/data/check-ins';
+import { hasKnownTime, moodLabel } from '@/data/check-ins';
 import { useTheme } from '@/hooks/use-theme';
 import { formatClockTime, toDayKey, type DayKey } from '@/utils/date';
 
@@ -32,7 +32,9 @@ export function CheckInList({ day, addLabel = 'Check in' }: CheckInListProps) {
       key={entry.id}
       style={styles.row}
       accessible
-      accessibilityLabel={`${moodLabel(entry.mood)} at ${formatClockTime(entry.minutes)}${
+      accessibilityLabel={`${moodLabel(entry.mood)}${
+        hasKnownTime(entry) ? ` at ${formatClockTime(entry.minutes)}` : ''
+      }${
         entry.words.length ? `: ${entry.words.join(', ')}` : ''
       }`}>
       <MoodFace mood={entry.mood} size={26} color={theme.textSecondary} />
@@ -44,9 +46,11 @@ export function CheckInList({ day, addLabel = 'Check in' }: CheckInListProps) {
           </ThemedText>
         ) : null}
       </View>
-      <ThemedText type="footnote" themeColor="textTertiary">
-        {formatClockTime(entry.minutes)}
-      </ThemedText>
+      {hasKnownTime(entry) ? (
+        <ThemedText type="footnote" themeColor="textTertiary">
+          {formatClockTime(entry.minutes)}
+        </ThemedText>
+      ) : null}
     </View>
   ));
 

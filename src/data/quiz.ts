@@ -7,7 +7,7 @@
 
 import type { ThemeName } from '@/constants/theme';
 import type { Reminder } from '@/data/reminders';
-import { FALLBACK_NIGHT_START, isQuietTime } from '@/lib/reminder-scheduler';
+import { FALLBACK_NIGHT_START, isQuietTime } from '@/lib/reminder-plan';
 
 export type Goal = 'calm' | 'sleep' | 'move' | 'lessPhone' | 'routine';
 export type HardestTime = 'morning' | 'afternoon' | 'evening' | 'bedtime';

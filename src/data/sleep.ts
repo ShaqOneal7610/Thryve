@@ -1,5 +1,5 @@
 /**
- * Placeholder sleep data. The bedtime itself is the user's own choice (kept in
+ * The evening wind-down and sleep data. The bedtime itself is the user's own choice (kept in
  * preferences); there is no age-based or computed default.
  */
 
@@ -11,7 +11,7 @@ export const windDownMinutes = 30;
 /** Where the time picker starts before the user has chosen a bedtime. Not a recommendation. */
 export const pickerStartMinutes = 22 * 60;
 
-/** The evening wind-down, in order. "Phone down" comes last, and the bear gets sleepy. */
+/** The evening wind-down, in order. "Phone down" comes last, and the face falls asleep. */
 export const windDownSteps: WindDownStep[] = [
   {
     id: 'lights',
@@ -40,14 +40,18 @@ export const windDownSteps: WindDownStep[] = [
   },
 ];
 
-/** Placeholder: hours slept last night (later from sleep data). */
-export const lastNightHours = 5.5;
+/** Hours slept last night. Null means unknown, which it is until there is real sleep data. */
+export const lastNightHours: number | null = null;
 
 /** Below this, the morning after counts as a short night for the gentle tip on Home. */
 export const SHORT_NIGHT_HOURS = 6;
 
-/** True in the morning (5 am to noon) after a short night. */
-export function isMorningAfterShortNight(now = new Date(), hours = lastNightHours): boolean {
+/** True in the morning (5 am to noon) after a short night. Never when the hours are unknown. */
+export function isMorningAfterShortNight(
+  now = new Date(),
+  hours: number | null = lastNightHours
+): boolean {
+  if (hours === null) return false;
   const hour = now.getHours();
   return hour >= 5 && hour < 12 && hours < SHORT_NIGHT_HOURS;
 }

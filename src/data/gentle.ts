@@ -9,13 +9,17 @@
  * - Nothing here ever describes what someone didn't do.
  */
 
-import { DEFAULT_REST_DAYS, DEFAULT_WEEKLY_TARGET, EARLY_CELEBRATION_DAYS, restDaysFor, targetFor } from '@/data/habits';
+import { DEFAULT_REST_DAYS, DEFAULT_WEEKLY_TARGET, EARLY_CELEBRATION_DAYS } from '@/data/habits';
+import { targetOn, wasArchivedOn, type ActiveSpans, type TargetHistory } from '@/data/history';
 import type { CheckIn, Habit, Mood, MoodScore, Pause } from '@/types/habits';
 import { addDays, daysBetween, fromDayKey, shiftDay, startOfWeek, toDayKey, type DayKey } from '@/utils/date';
 
 /** A read-only view of someone's log, built by the habits context. */
 export type Ledger = {
-  /** The habits being built right now. */
+  /**
+   * The habits being built right now. Archived ones aren't here, but every function below
+   * still works for them: `doneOn` and `tinyOn` include their ticks.
+   */
   habits: Habit[];
   /** Habits done in full that day (hand-ticked or filled in from activity). */
   doneOn: (day: DayKey) => string[];
@@ -24,6 +28,16 @@ export type Ledger = {
   repaired: DayKey[];
   pauses: Pause[];
   today: DayKey;
+  /** Where someone's history begins (`firstDayOf`). Days before it are never rest or open. */
+  firstDay?: DayKey;
+  /** The day they set up the app (`joinedOnOf`). Eases the target of a first partial week. */
+  joinedOn?: DayKey;
+  /** Each habit's first tick (`firstTicksOf`): a tick before its start moves the start back. */
+  firstTicks?: Record<string, DayKey>;
+  /** When each habit was on the list, so archived days get no rest days or gaps. */
+  activeSpans?: ActiveSpans;
+  /** Past weekly targets, so old weeks keep the target they had. */
+  targetHistory?: TargetHistory;
 };
 
 // ─── Pauses ─────────────────────────────────────────────────────────────────
@@ -32,7 +46,7 @@ export function isPausedDay(pauses: Pause[], day: DayKey): boolean {
   return pauses.some((pause) => day >= pause.start && (!pause.end || day <= pause.end));
 }
 
-/** The pause that covers today, if the bear is asleep. */
+/** The pause that covers today, if there is one. */
 export function currentPause(pauses: Pause[], today: DayKey): Pause | undefined {
   return pauses.find((pause) => today >= pause.start && (!pause.end || today <= pause.end));
 }
@@ -74,9 +88,21 @@ export type WeekSummary = {
 };
 
 /**
+ * The week's target once days that can't count are taken out. Days before the start (or
+ * while archived) ease it the way paused days do. An eased week with a day that counts
+ * keeps a target of at least 1: a Sunday start can be sealed, and a pause never undoes it.
+ */
+function easedTarget(target: number, daysOff: number, pausedDays: number, count: number): number {
+  const eased = daysOff > 0 && daysOff < 7;
+  const floor = eased && (count > 0 || pausedDays === 0) ? 1 : 0;
+  return Math.max(floor, target - (eased ? daysOff : 0) - pausedDays);
+}
+
+/**
  * One week across all habits (the Home strip and the grid's week blocks). A day counts
  * when any habit was done, done tiny or the day was repaired. Up to `restDays` past days
- * that stayed open become rest days, which fill in and count as done.
+ * that stayed open become rest days, which fill in and count as done. Days before
+ * `ledger.firstDay` with nothing logged are "not yet" and use up no rest days.
  */
 export function weekSummary(
   ledger: Ledger,
@@ -86,24 +112,30 @@ export function weekSummary(
 ): WeekSummary {
   let restLeft = restDays;
   let pausedDays = 0;
+  let daysOff = 0;
+  // Only days after the first tick can be gaps, even if `firstDay` is later than it.
+  let started = false;
   const days = Array.from({ length: 7 }, (_, index): WeekDay => {
     const date = addDays(monday, index);
     const key = toDayKey(date);
+    if (showedUpOn(ledger, key)) started = true;
+    const beforeStart = !started && ledger.firstDay !== undefined && key < ledger.firstDay;
     let state: WeekDayState;
     if (showedUpOn(ledger, key)) state = 'done';
     else if (isPausedDay(ledger.pauses, key)) state = 'paused';
     else if (ledger.repaired.includes(key)) state = 'repaired';
     else if (key === ledger.today) state = 'today';
-    else if (key > ledger.today) state = 'upcoming';
+    else if (key > ledger.today || beforeStart) state = 'upcoming';
     else if (restLeft > 0) {
       restLeft -= 1;
       state = 'rest';
     } else state = 'open';
     if (state === 'paused') pausedDays += 1;
+    else if (ledger.joinedOn !== undefined && key < ledger.joinedOn) daysOff += 1;
     return { key, date, state };
   });
   const count = days.filter((day) => day.state === 'done' || day.state === 'repaired').length;
-  const target = Math.max(0, weeklyTarget - pausedDays);
+  const target = easedTarget(weeklyTarget, daysOff, pausedDays, count);
   return {
     monday,
     days,
@@ -128,8 +160,9 @@ export type HabitWeekRow = {
 };
 
 /**
- * One habit across one week, with its own rest days filled in. Days before the habit was
- * started (`startedOn`) show as not yet, so a new habit never gets a history of gaps.
+ * One habit across one week, with its own rest days filled in and the target it had that
+ * week. Days before it was started (`startedOn`, or an earlier first tick) and days it was
+ * archived show as not yet, so it never gets a history of gaps. Works for archived habits.
  */
 export function habitWeekRow(
   ledger: Ledger,
@@ -137,25 +170,45 @@ export function habitWeekRow(
   monday: Date,
   startedOn?: DayKey
 ): HabitWeekRow {
-  let restLeft = restDaysFor(habit);
+  const goal = targetOn(habit, ledger.targetHistory, toDayKey(monday));
+  const firstTick = ledger.firstTicks?.[habit.id];
+  // Active with no known start and no ticks: its history starts today.
+  const start =
+    startedOn && firstTick
+      ? startedOn < firstTick
+        ? startedOn
+        : firstTick
+      : (startedOn ?? firstTick ?? (ledger.firstTicks ? ledger.today : undefined));
+  const spans = ledger.activeSpans?.[habit.id];
+  let restLeft = goal.restDaysPerWeek;
   let pausedDays = 0;
+  let daysOff = 0;
+  let started = false;
   const cells = Array.from({ length: 7 }, (_, index) => {
     const key = toDayKey(addDays(monday, index));
     const base = habitStateOn(ledger, habit.id, key);
-    const beforeStart = startedOn !== undefined && key < startedOn;
+    const ticked = base === 'done' || base === 'tiny';
+    if (ticked) started = true;
+    const archived = wasArchivedOn(spans, key);
+    const notOnList = archived || (!started && start !== undefined && key < start);
     let state: HabitCellState;
-    if (base !== 'empty' && !(beforeStart && base === 'paused')) state = base;
+    if (ticked) state = base;
+    else if (notOnList) state = 'upcoming';
+    else if (base === 'paused') state = 'paused';
     else if (key === ledger.today) state = 'today';
-    else if (key > ledger.today || beforeStart) state = 'upcoming';
+    else if (key > ledger.today) state = 'upcoming';
     else if (restLeft > 0) {
       restLeft -= 1;
       state = 'rest';
     } else state = 'empty';
     if (state === 'paused') pausedDays += 1;
+    // From the recorded start, which a tick added later never moves: adding a tick can
+    // only ever help a week, never raise its target.
+    else if (archived || (startedOn !== undefined && key < startedOn)) daysOff += 1;
     return { key, state };
   });
   const count = cells.filter((cell) => cell.state === 'done' || cell.state === 'tiny').length;
-  const target = Math.max(0, targetFor(habit) - pausedDays);
+  const target = easedTarget(goal.weeklyTarget, daysOff, pausedDays, count);
   return { habit, cells, count, target, met: target > 0 && count >= target };
 }
 
@@ -203,9 +256,13 @@ export function habitGapDays(ledger: Ledger, habitId: string, startedOn?: DayKey
  */
 export function cueDoingTheWork(ledger: Ledger, habit: Habit): boolean {
   for (let weeksAgo = 1; weeksAgo <= 3; weeksAgo++) {
-    const row = habitWeekRow(ledger, habit, mondayWeeksAgo(ledger.today, weeksAgo));
+    const monday = mondayWeeksAgo(ledger.today, weeksAgo);
+    const row = habitWeekRow(ledger, habit, monday);
     if (row.cells.some((cell) => cell.state === 'paused')) return false;
-    if (row.count < targetFor(habit)) return false;
+    // The full target of that week, even if its row was eased for a late start.
+    if (row.count < targetOn(habit, ledger.targetHistory, toDayKey(monday)).weeklyTarget) {
+      return false;
+    }
   }
   return true;
 }

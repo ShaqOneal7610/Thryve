@@ -7,11 +7,13 @@ import {
   hasReminderPermission,
   loadSentRecords,
   onPermissionChange,
-  planReminder,
+  planDueToday,
+  planReminders,
   requestReminderPermission,
   wasSentToday,
   type ReminderPlan,
 } from '@/lib/reminder-scheduler';
+import { toDayKey, type DayKey } from '@/utils/date';
 
 /**
  * A clock for time-based plans: refreshed when the app comes to the foreground and once a
@@ -34,42 +36,59 @@ function useForegroundNow(): Date {
 }
 
 /**
- * The one next reminder, worked out from habits and settings. Used by the scheduler and
- * by the Settings preview, so what Settings shows is exactly what gets sent.
+ * The next few days of reminders, worked out from habits and settings. `due` is today's
+ * reminder when its time has just passed, and `now` changes every minute and on foreground.
  */
-export function useReminderPlan(): ReminderPlan | null {
+export function useReminderPlans(): {
+  plans: ReminderPlan[];
+  due: ReminderPlan | null;
+  now: Date;
+} {
   const { habits, ledger, startedOn, pauses } = useHabits();
   const { reminderOn, reminder, bedtime, wakeTime, reminderOffIds } = usePreferences();
   const now = useForegroundNow();
-  const [sentToday, setSentToday] = useState(false);
+  const today = toDayKey(now);
+  /** The day whose reminder has gone out, so yesterday's never counts for today. */
+  const [sentDay, setSentDay] = useState<DayKey | null>(null);
+  const sentToday = sentDay === today;
 
   useEffect(() => {
     let live = true;
     loadSentRecords().then((records) => {
-      if (live) setSentToday(wasSentToday(records, now));
+      if (live) setSentDay(wasSentToday(records, now) ? toDayKey(now) : null);
     });
     return () => {
       live = false;
     };
   }, [now]);
 
-  return useMemo(
-    () =>
-      planReminder({
-        now,
-        reminderOn,
-        reminder,
-        bedtime,
-        wakeTime,
-        habits,
-        ledger,
-        startedOn,
-        reminderOffIds,
-        pauses,
-        sentToday,
-      }),
-    [now, reminderOn, reminder, bedtime, wakeTime, habits, ledger, startedOn, reminderOffIds, pauses, sentToday]
-  );
+  return useMemo(() => {
+    // A habit brought back after a while starts fresh: the days it was archived aren't quiet days.
+    const since = { ...startedOn };
+    for (const habit of habits) {
+      const open = ledger.activeSpans?.[habit.id]?.find((span) => span.to === undefined);
+      if (open) since[habit.id] = open.from;
+    }
+    const input = {
+      now,
+      reminderOn,
+      reminder,
+      bedtime,
+      wakeTime,
+      habits,
+      ledger,
+      startedOn: since,
+      reminderOffIds,
+      pauses,
+      sentToday,
+    };
+    return { plans: planReminders(input), due: planDueToday(input), now };
+  }, [now, reminderOn, reminder, bedtime, wakeTime, habits, ledger, startedOn, reminderOffIds, pauses, sentToday]);
+}
+
+/** The one next reminder, so what Settings shows is exactly what gets sent. */
+export function useReminderPlan(): ReminderPlan | null {
+  return useReminderPlans().plans[0] ?? null;
 }
 
 /** Whether notifications are allowed, with a way to ask. Never asks by itself. */

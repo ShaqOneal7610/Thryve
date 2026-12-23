@@ -33,7 +33,7 @@ export const SQUARE_LABELS: Record<SquareState, string> = {
   empty: 'nothing logged',
   open: 'open, can still count',
   today: 'today',
-  upcoming: 'upcoming',
+  upcoming: 'not yet',
 };
 
 type DaySquareProps = {

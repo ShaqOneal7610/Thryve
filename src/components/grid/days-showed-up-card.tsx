@@ -7,15 +7,17 @@ import { useHabits } from '@/context/habits';
 import { usePreferences } from '@/context/preferences';
 
 /**
+ * Pass `count` for one habit's own days.
+ *
  * "Days you showed up": a count that only ever goes up. Shown on the grid's Month and Year
  * views and on Habit detail, never on Home or a widget. Hidden when switched off in
  * Your rules.
  */
-export function DaysShowedUpCard() {
+export function DaysShowedUpCard({ count }: { count?: number }) {
   const { stats } = useHabits();
   const { showDaysCount } = usePreferences();
   if (!showDaysCount) return null;
-  const days = stats.daysShowedUp;
+  const days = count ?? stats.daysShowedUp;
 
   return (
     <Card

@@ -45,7 +45,7 @@ type WeekBlockProps = {
  */
 export function WeekBlock({ week, stitchIn }: WeekBlockProps) {
   const theme = useTheme();
-  const { habits, ledger, startedOn } = useHabits();
+  const { habitsInWeek, ledger, startedOn } = useHabits();
   const { showWeekSeals, pauseReasons } = usePreferences();
   const [width, setWidth] = useState(0);
   // At large text sizes the habit name sits above its squares instead of beside them, so it
@@ -60,7 +60,7 @@ export function WeekBlock({ week, stitchIn }: WeekBlockProps) {
     Math.floor((width - labelWidth - SQUARE_GAP * 6) / 7)
   );
   // A habit started after this week has nothing to show here, so it gets no row.
-  const rows = habits
+  const rows = habitsInWeek(week.monday)
     .map((habit) => habitWeekRow(ledger, habit, week.monday, startedOn[habit.id]))
     .filter((row) => row.cells.some((cell) => cell.state !== 'upcoming'));
   const pause = week.hibernated

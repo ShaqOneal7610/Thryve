@@ -1,6 +1,6 @@
 /**
  * The one daily reminder. Thryve never sends more than one a day, so this is a single
- * setting, not a list. Placeholder only: nothing is scheduled yet (no push setup).
+ * setting, not a list. What gets sent is planned in `src/lib/reminder-plan.ts`.
  */
 
 import type { IconName } from '@/components/ui/icon';
