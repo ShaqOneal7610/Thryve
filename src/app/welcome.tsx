@@ -6,6 +6,7 @@ import {
   BackHandler,
   ScrollView,
   StyleSheet,
+  type Text,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -20,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Layout, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { softTap } from '@/utils/haptics';
+import { moveFocusTo } from '@/utils/move-focus';
 
 const SLIDES = [
   { title: 'Small habits, one happy face.', line: 'It smiles a little more with everything you do.' },
@@ -63,8 +65,11 @@ export default function WelcomeScreen() {
     ? 0
     : Math.min(SPARE_SKY * scale, Math.max(0, SKY_HEADER * scale - height * 0.46));
 
+  const titleRef = useRef<ComponentRef<typeof Text>>(null);
   const show = useCallback((next: number) => {
     setIndex(next);
+    // The Back button a screen reader was on isn't there on the first slide.
+    if (next === 0) moveFocusTo(titleRef);
     scrollRef.current?.scrollTo({ y: 0, animated: false });
     const { title, line } = SLIDES[next];
     AccessibilityInfo.announceForAccessibility(`${title} ${line ?? 'After I brush my teeth, I will stretch.'}`);
@@ -104,6 +109,7 @@ export default function WelcomeScreen() {
         <View key={index} style={[styles.content, short && styles.contentShort]}>
           <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(220)}>
             <ThemedText
+              ref={titleRef}
               type="sentence"
               accessibilityRole="header"
               maxFontSizeMultiplier={1.5}>

@@ -39,11 +39,12 @@ const FALL_ASLEEP = 1400;
 /** Rows fade over this much as they slide under the small header, and at the bottom bar. */
 const FADE = { top: 28, bottom: 20 };
 
-/** "Week complete. You showed up five days" */
+/** "Week complete. Five days done" */
 function weekLine({ count, last }: WeekParty): string {
   const days = `${numberWord(count)} ${count === 1 ? 'day' : 'days'}`;
-  if (!last) return `Week complete. You showed up ${days}`;
-  return `Last week complete. ${days.charAt(0).toUpperCase()}${days.slice(1)} done`;
+  // Short enough for one line on a small phone, so it stays clear of the small faces.
+  const done = `${days.charAt(0).toUpperCase()}${days.slice(1)} done`;
+  return last ? `Last week complete. ${done}` : `Week complete. ${done}`;
 }
 
 /** Turns true a moment after `asleep` does, straight away on the first paint. */
