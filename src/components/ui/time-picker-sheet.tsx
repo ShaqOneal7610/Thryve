@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
@@ -43,10 +44,16 @@ export function TimePickerSheet({
     if (visible) setDraft(initialMinutes);
   }
 
-  const step = (delta: number) => setDraft((value) => (value + delta + DAY) % DAY);
+  const reduceMotion = useReducedMotion();
+  const step = (delta: number) => {
+    const next = (draft + delta + DAY) % DAY;
+    setDraft(next);
+    // Web reads the live region; iPhone needs telling.
+    if (process.env.EXPO_OS === 'ios') AccessibilityInfo.announceForAccessibility(formatClockTime(next));
+  };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType={reduceMotion ? 'fade' : 'slide'} onRequestClose={onClose}>
       <Pressable style={[styles.scrim, { backgroundColor: theme.text }]}
         onPress={onClose}
         accessibilityRole="button"
@@ -59,7 +66,11 @@ export function TimePickerSheet({
           <IconButton soft label="Earlier" onPress={() => step(-STEP)}>
             <LessGlyph color={theme.text} />
           </IconButton>
-          <ThemedText type="largeTitle" accessibilityLiveRegion="polite">
+          <ThemedText
+            type="largeTitle"
+            maxFontSizeMultiplier={1.3}
+            accessibilityLiveRegion="polite"
+            style={styles.time}>
             {formatClockTime(draft)}
           </ThemedText>
           <IconButton soft label="Later" onPress={() => step(STEP)}>
@@ -90,6 +101,10 @@ const styles = StyleSheet.create({
     padding: Layout.screenPadding,
     paddingBottom: Spacing.huge,
     gap: Spacing.xxl,
+  },
+  time: {
+    flexShrink: 1,
+    textAlign: 'center',
   },
   stepper: {
     flexDirection: 'row',

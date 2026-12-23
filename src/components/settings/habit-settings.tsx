@@ -13,7 +13,7 @@ export function HabitSettings() {
     <SettingsGroup title="Habits">
       <PlainSwitchRow
         title="Go easy today"
-        detail="Every tick counts as the tiny version"
+        detail="Every tick logs the tiny version. It counts the same"
         value={isGoEasy(today)}
         onValueChange={(on) => setGoEasy(today, on)}
       />

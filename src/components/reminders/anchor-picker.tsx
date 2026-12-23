@@ -44,7 +44,7 @@ export function AnchorPicker({ value, onChange }: AnchorPickerProps) {
       <ThemedText type="label" themeColor="textSecondary">
         Remind me after I…
       </ThemedText>
-      <View accessibilityRole="radiogroup">
+      <View accessibilityRole="radiogroup" accessibilityLabel="Remind me after I">
           {rows.map((row) => (
             <Pressable
               key={row.key}

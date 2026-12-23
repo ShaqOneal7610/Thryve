@@ -13,7 +13,7 @@ export default function ArchivedHabitsSheet() {
   const { archived, daysFor, setHabitActive } = useHabits();
 
   return (
-    <SheetContent title="Archived habits" subtitle="Bring one back whenever you like. Its days are still here.">
+    <SheetContent title="Archived habits" subtitle={archived.length ? 'Bring one back whenever you like. Its days are still here.' : undefined}>
       {archived.length === 0 ? (
         <ThemedText type="body" themeColor="textSecondary">
           Nothing is archived.
@@ -24,6 +24,7 @@ export default function ArchivedHabitsSheet() {
             <PlainRow
               key={habit.id}
               title={habit.title}
+              wraps
               detail={dayCount(daysFor(habit.id).count)}
               trailing={
                 <Button

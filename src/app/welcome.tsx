@@ -23,7 +23,7 @@ import { softTap } from '@/utils/haptics';
 const SLIDES = [
   { title: 'Small habits, one happy face.', line: 'It smiles a little more with everything you do.' },
   { title: 'Tie each one to your day.', line: null },
-  { title: 'Rest days count too.', line: 'There’s no streak to lose. Come back whenever you like.' },
+  { title: 'Rest days count too.', line: 'Take a day off when you need one. Come back whenever you like.' },
 ] as const;
 
 /** The example on the second slide, one piece at a time. */
@@ -62,22 +62,23 @@ export default function WelcomeScreen() {
     ? 0
     : Math.min(SPARE_SKY * scale, Math.max(0, SKY_HEADER * scale - height * 0.46));
 
-  const show = (next: number) => {
+  const show = useCallback((next: number) => {
     setIndex(next);
     scrollRef.current?.scrollTo({ y: 0, animated: false });
-    AccessibilityInfo.announceForAccessibility(SLIDES[next].title);
-  };
+    const { title, line } = SLIDES[next];
+    AccessibilityInfo.announceForAccessibility(`${title} ${line ?? 'After I brush my teeth, I will stretch.'}`);
+  }, []);
 
   // Android's back button goes to the slide before.
   useFocusEffect(
     useCallback(() => {
       const back = BackHandler.addEventListener('hardwareBackPress', () => {
         if (index === 0) return false;
-        setIndex(index - 1);
+        show(index - 1);
         return true;
       });
       return () => back.remove();
-    }, [index])
+    }, [index, show])
   );
 
   const rise = (order: number) =>

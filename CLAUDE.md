@@ -15,7 +15,8 @@ wins on anything visual. In short:
 - **The smiley is the interface.** It is the Home header, every checkmark and every finished
   day. Always draw it with `src/components/face/` (`Face`, `SmallFace`, the scenes). It is
   the only illustration in the app.
-- **The face is never sad, angry or disappointed.** With nothing done it is calm. Its smile
+- **The face is never sad, angry or disappointed.** With nothing done it is calm. In Sky the
+  hill never covers or cuts the mouth: that reads as a frown. Its smile
   grows as habits are finished, it blinks about every 6 seconds, and it sleeps when the day
   is done at night.
 - Plain backgrounds, large type, lots of space. 24 px side margins, rows 66 px tall and
@@ -106,10 +107,13 @@ streaks, reminders or check-ins. These rules are hard rules:
 How the rules map to the model (`src/types/habits.ts`):
 
 - A rest day counts as done and has its own soft fill. Up to 2 open past days a week
-  become rest days by themselves, so 5 days shown up seals the week exactly like 7.
+  become rest days by themselves, so 5 days shown up seals the week exactly like 7. When
+  every habit has a smaller weekly target, the largest of them seals it instead.
 - A tiny day counts exactly like done: same face, plus a small dot. Tap = done,
   long-press = tiny. On a "Go easy" day every tick is tiny.
 - Paused days are left out of the weekly target and shown as snow.
+- A sealed week is always celebrated once: a week finished away from Home waits for the next
+  visit, into the week after.
 - `showedUpDays` and `comebackDays` only ever grow; undoing a tick never lowers them.
 - A comeback is the first tick after a quiet day (not paused, not repaired). Never say how
   many days were quiet.

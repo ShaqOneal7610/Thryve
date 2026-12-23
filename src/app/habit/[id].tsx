@@ -67,6 +67,8 @@ function HabitView({ habit, from }: { habit: Habit; from: number }) {
   const start = habitStart(ledger, habit.id, startedOn[habit.id]);
   const paddingTop = Math.max(Spacing.xl, insets.top + Spacing.sm);
   const gridWidth = Math.min(width, Layout.maxContentWidth) - Layout.screenPadding * 2;
+  // Seven 48 px targets don't fit between the margins of a small phone.
+  const bleed = Math.max(0, Math.min(12, (7 * 48 - gridWidth) / 2));
 
   const openDay = (date: DayKey) =>
     router.push({ pathname: '/day/[date]', params: { date, habit: habit.id } });
@@ -107,7 +109,7 @@ function HabitView({ habit, from }: { habit: Habit; from: number }) {
         {sky ? (
           <Weeks {...shared} doneWord={doneWord(habit, original)} />
         ) : (
-          <Month {...shared} />
+          <Month {...shared} width={gridWidth + bleed * 2} bleed={bleed} />
         )}
         <ReminderNote habit={habit} ledger={ledger} />
         <PlanFooter
@@ -187,7 +189,7 @@ type DaysProps = {
   openDay: (date: DayKey) => void;
 };
 
-function Month({ habit, start, startedOn, width, wave, openDay }: DaysProps) {
+function Month({ habit, start, startedOn, width, wave, openDay, bleed }: DaysProps & { bleed: number }) {
   const { ledger } = useHabits();
   const last = monthIndex(ledger.today);
   const first = Math.min(last, monthIndex(start));
@@ -203,18 +205,20 @@ function Month({ habit, start, startedOn, width, wave, openDay }: DaysProps) {
       <PeriodTitle
         {...range}
         title={monthName(month, ledger.today)}
-        summary={describeCounts(countDays(weeks.flat()))}
+        summary={describeCounts(countDays(weeks.flat(), ledger.today))}
         nameOf={(index) => monthName(index, ledger.today)}
       />
       <PeriodSwipe {...range}>
-        <MonthFaces
-          key={month}
-          weeks={weeks}
-          today={ledger.today}
-          width={width}
-          wave={wave}
-          onDay={openDay}
-        />
+        <View style={{ marginHorizontal: -bleed }}>
+          <MonthFaces
+            key={month}
+            weeks={weeks}
+            today={ledger.today}
+            width={width}
+            wave={wave}
+            onDay={openDay}
+          />
+        </View>
       </PeriodSwipe>
     </View>
   );

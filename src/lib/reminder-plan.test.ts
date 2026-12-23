@@ -10,6 +10,7 @@ import {
   planDueToday,
   planReminder,
   planReminders,
+  reminderBody,
   readSentRecords,
   reminderId,
   wasSentToday,
@@ -69,7 +70,32 @@ function input({ done = {}, tiny = {}, ...patch }: Setup = {}): PlanInput {
 }
 
 const days = (plans: ReminderPlan[]) => plans.map((plan) => toDayKey(plan.at).slice(5));
-const isTiny = (plans: ReminderPlan[]) => plans.map((plan) => plan.body.includes('Tiny counts'));
+const isTiny = (plans: ReminderPlan[]) => plans.map((plan) => plan.body.includes('version counts too'));
+
+describe('reminderBody', () => {
+  const body = (title: string, cue: string, tinyAction?: string, tiny = false, withCue = true) =>
+    reminderBody({ ...teeth, title, cue, tinyAction }, tiny, withCue);
+  test('talks to the person, and keeps names as they are', () => {
+    assert.equal(body('Make my bed', 'After I wake up'), 'After you wake up: make your bed.');
+    assert.equal(body('Read', 'When I’m in the library'), 'When you’re in the library: read.');
+    assert.equal(body('TikTok-free hour', 'after dinner'), 'after dinner: TikTok-free hour.');
+    assert.equal(body('Make my bed', 'After I wake up', '', false, false), 'Make your bed.');
+  });
+  test('a habit without its own tiny version says a smaller one counts', () => {
+    assert.equal(body('Journal', 'After dinner', '', true), 'After dinner: journal. A smaller version counts too.');
+    assert.equal(body('Journal', 'After dinner', 'Journal', true), 'After dinner: journal. A smaller version counts too.');
+  });
+  test('a cue from another time of day is left out', () => {
+    const wake = habit('wake', 'After I wake up');
+    const now = new Date(2026, 0, 14, 7, 30);
+    const at = (reminder: PlanInput['reminder']) =>
+      planReminders(input({ habits: [wake], reminder, now, startedOn: { wake: '2026-01-14' } }))[0].body;
+    assert.equal(at({ anchor: 'teeth', minutes: 21 * 60 + 30 }), 'Do wake.');
+    assert.equal(at({ anchor: 'time', minutes: 20 * 60 }), 'Do wake.');
+    assert.equal(at({ anchor: 'time', minutes: 8 * 60 }), 'After you wake up: do wake.');
+  });
+});
+
 const yesterday: HabitLog = { '2026-01-13': ['teeth'] };
 
 describe('planReminders', () => {
@@ -78,7 +104,7 @@ describe('planReminders', () => {
     assert.deepEqual(days(plans), ['01-14', '01-15', '01-16']);
     assert.deepEqual(isTiny(plans), [false, true, true]);
     assert.equal(plans[0].body, 'After you brush your teeth: do teeth.');
-    assert.equal(plans[1].body, 'After you brush your teeth: tiny teeth. Tiny counts today.');
+    assert.equal(plans[1].body, 'After you brush your teeth: tiny teeth. The tiny version counts too.');
   });
 
   test('a habit ticked today (full or tiny) starts from 0 tomorrow', () => {

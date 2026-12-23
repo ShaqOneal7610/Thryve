@@ -128,7 +128,7 @@ function DayMark({ day, today, size }: Pick<DayCellProps, 'day' | 'today' | 'siz
         : state === 'rest'
           ? theme.onRest
           : state === 'paused'
-            ? theme.snowDot
+            ? theme.textSecondary
             : theme.textQuiet,
     fontWeight: isToday ? '700' : undefined,
   };

@@ -10,7 +10,7 @@ import { useTheme } from '@/hooks/use-theme';
 
 type LoadProblemProps = {
   onRetry: () => void | Promise<void>;
-  /** Resolves to false when starting fresh wasn't possible. Nothing has changed then. */
+  /** Resolves to false when it didn't fully work. Anything already emptied has a copy. */
   onStartFresh: () => Promise<boolean>;
   /** False when the phone couldn't read its storage at all, so no copy can be kept. */
   canStartFresh: boolean;
@@ -42,7 +42,7 @@ export function LoadProblem({ onRetry, onStartFresh, canStartFresh }: LoadProble
     run(async () => {
       if (await onStartFresh()) return null;
       setConfirming(false);
-      return 'Starting fresh didn’t work just now, so nothing was changed.';
+      return 'Starting fresh didn’t fully work just now. What you saved is still kept on this phone.';
     });
 
   return (

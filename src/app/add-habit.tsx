@@ -9,6 +9,7 @@ import {
   ScrollView,
   StyleSheet,
   TextInput,
+  type Text,
   View,
 } from 'react-native';
 import Animated, { FadeIn, LayoutAnimationConfig, useReducedMotion } from 'react-native-reanimated';
@@ -38,7 +39,9 @@ import { DEFAULT_WEEKLY_TARGET, habitLibrary, targetFor } from '@/data/habits';
 import { joinCue, titleOf, type CueParts } from '@/data/sentence';
 import { useTheme } from '@/hooks/use-theme';
 import type { Habit } from '@/types/habits';
+import { closeScreen as close } from '@/utils/close-screen';
 import { softTap } from '@/utils/haptics';
+import { moveFocusTo } from '@/utils/move-focus';
 
 /** How long a picked cue stays on show before the ideas for the second half come in. */
 const NEXT_PART_DELAY = 450;
@@ -78,14 +81,13 @@ function planFor(habit?: Habit): Plan {
   return { ...savedPlan(habit, libraryTitleOf(habit.id)), target: targetFor(habit) };
 }
 
-/** Closes to wherever this was opened from. */
-const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
-
 function HabitForm({ habit }: { habit?: Habit }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
-  const { isActive, addCustomHabit, updateHabit, setHabitActive, ledger } = useHabits();
+  const {
+    habits, archived, log, isActive, addCustomHabit, updateHabit, setHabitActive, setActiveHabits, ledger,
+  } = useHabits();
   const { choice, continueAsGuest } = useAuth();
   const { onboarded, firstUsedOn, setOnboarded, setFirstUsedOn } = usePreferences();
 
@@ -93,7 +95,7 @@ function HabitForm({ habit }: { habit?: Habit }) {
   const [cue, setCue] = useState(start.cue);
   const [action, setAction] = useState(start.action);
   const [typedTiny, setTypedTiny] = useState(start.tiny);
-  const [target, setTarget] = useState(start.target);
+  const [typedTarget, setTarget] = useState<number | null>(null);
 
   /** Which half of the sentence the chips are for. */
   const [part, setPart] = useState<Part>('cue');
@@ -103,14 +105,24 @@ function HabitForm({ habit }: { habit?: Habit }) {
 
   const cueRef = useRef<ComponentRef<typeof TextInput>>(null);
   const actionRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const headingRef = useRef<ComponentRef<typeof Text>>(null);
+  const questionRef = useRef<ComponentRef<typeof Text>>(null);
   const nextPart = useRef<ReturnType<typeof setTimeout>>(undefined);
   const finished = useRef(false);
 
   const idea = habit ? undefined : ideaFor(action);
-  const tiny = typedTiny ?? idea?.tiny ?? '';
+  /** The breathing habit, when it's on the list or was before: its own choices are kept. */
+  const saved = idea?.libraryId
+    ? [...habits, ...archived].find((item) => item.id === idea.libraryId)
+    : undefined;
+  // Renamed, it's another habit by now. Then this one is made new, beside it.
+  const renamed = !!saved && saved.title !== libraryTitleOf(saved.id);
+  const existing = renamed ? undefined : saved;
+  const tiny = typedTiny ?? existing?.tinyAction ?? idea?.tiny ?? '';
+  const target = typedTarget ?? (existing ? targetFor(existing) : start.target);
   const tidy = { cue: tidyCue(cue), action: tidyAction(action) };
   // A habit made before cues existed can still be saved without one.
-  const ready = !!tidy.action && (!!tidy.cue.moment || (!!habit && !start.cue.moment));
+  const ready = !!titleOf(tidy.action) && (!!tidy.cue.moment || (!!habit && !start.cue.moment));
   const changed =
     !sameCue(tidy.cue, tidyCue(start.cue)) ||
     tidy.action !== tidyAction(start.action) ||
@@ -124,9 +136,11 @@ function HabitForm({ habit }: { habit?: Habit }) {
   const ask = (question: 'leave' | 'archive') => {
     Keyboard.dismiss();
     setAsking(question);
-    if (process.env.EXPO_OS === 'ios') {
-      AccessibilityInfo.announceForAccessibility(QUESTIONS[question].title);
-    }
+    moveFocusTo(questionRef);
+  };
+  const stay = () => {
+    setAsking(null);
+    moveFocusTo(headingRef);
   };
   const leave = () => {
     if (changed) ask('leave');
@@ -142,6 +156,7 @@ function HabitForm({ habit }: { habit?: Habit }) {
       if (!changed) return false;
       Keyboard.dismiss();
       setAsking('leave');
+      moveFocusTo(questionRef);
       return true;
     });
     return () => back.remove();
@@ -159,7 +174,12 @@ function HabitForm({ habit }: { habit?: Habit }) {
     setCue(CUES[index]);
     setPicks((now) => ({ ...now, cue: now.cue + 1 }));
     Keyboard.dismiss();
-    if (!tidy.action) nextPart.current = setTimeout(() => setPart('action'), NEXT_PART_DELAY);
+    if (!tidy.action) {
+      nextPart.current = setTimeout(() => {
+        setPart('action');
+        moveFocusTo(headingRef);
+      }, NEXT_PART_DELAY);
+    }
   };
   const pickIdea = (index: number) => {
     softTap();
@@ -189,7 +209,7 @@ function HabitForm({ habit }: { habit?: Habit }) {
       if (!sameCue(tidy.cue, tidyCue(start.cue))) changes.cue = joinCue(tidy.cue);
       // Only new words rename it, so "10-minute walk" survives a change of cue.
       if (tidy.action !== tidyAction(start.action)) changes.title = titleOf(tidy.action);
-      if (tiny !== start.tiny) changes.tinyAction = tiny.trim() || titleOf(tidy.action);
+      if (tiny !== start.tiny) changes.tinyAction = tiny.trim();
       if (target !== start.target) {
         changes.weeklyTarget = target;
         changes.restDaysPerWeek = restDaysForTarget(target);
@@ -202,16 +222,22 @@ function HabitForm({ habit }: { habit?: Habit }) {
     const title = titleOf(tidy.action);
     const words = {
       cue: joinCue(tidy.cue),
-      tinyAction: tiny.trim() || idea?.tiny || title,
+      tinyAction: tiny.trim() || idea?.tiny || '',
       weeklyTarget: target,
       restDaysPerWeek: restDaysForTarget(target),
     };
-    if (idea?.libraryId) {
+    let id = renamed ? undefined : idea?.libraryId;
+    if (id) {
       // Already on the list, or archived earlier: the same habit, with its days.
-      updateHabit(idea.libraryId, { title: libraryTitleOf(idea.libraryId), ...words });
-      setHabitActive(idea.libraryId, true);
+      updateHabit(id, words);
+      setHabitActive(id, true);
     } else {
-      addCustomHabit({ title, ...words });
+      id = addCustomHabit({ title, ...words });
+    }
+
+    // Older versions started three habits before setup was finished. Nobody chose those.
+    if (!onboarded && Object.values(log).every((done) => done.length === 0)) {
+      setActiveHabits([...habits.filter((item) => item.custom).map((item) => item.id), id]);
     }
 
     if (!onboarded) {
@@ -234,7 +260,6 @@ function HabitForm({ habit }: { habit?: Habit }) {
 
   const heading =
     part === 'action' ? 'What will you do?' : cue.lead === 'When' ? 'When?' : `${cue.lead} what?`;
-  const onList = !!idea?.libraryId && isActive(idea.libraryId);
   const question = asking ? QUESTIONS[asking] : null;
 
   return (
@@ -295,10 +320,10 @@ function HabitForm({ habit }: { habit?: Habit }) {
 
         <Animated.View key={part} entering={reduceMotion ? undefined : FadeIn.duration(220)}>
           <ThemedText
+            ref={headingRef}
             type="label"
             themeColor="textSecondary"
             accessibilityRole="header"
-            accessibilityLiveRegion="polite"
             style={styles.heading}>
             {heading}
           </ThemedText>
@@ -318,9 +343,11 @@ function HabitForm({ habit }: { habit?: Habit }) {
             />
           )}
         </Animated.View>
-        {onList ? (
+        {existing ? (
           <ThemedText type="footnote" themeColor="textSecondary" style={styles.note}>
-            This one is already on your list. Starting it here updates it.
+            {isActive(existing.id)
+              ? 'This one is already on your list. Starting it here changes when you do it.'
+              : 'You had this one before. Starting it brings it back with its days.'}
           </ThemedText>
         ) : null}
 
@@ -387,9 +414,8 @@ function HabitForm({ habit }: { habit?: Habit }) {
             <Animated.View
               key={asking}
               entering={reduceMotion ? undefined : FadeIn.duration(220)}
-              accessibilityLiveRegion="polite"
               style={styles.question}>
-              <ThemedText type="row" accessibilityRole="header">
+              <ThemedText ref={questionRef} type="row" accessibilityRole="header">
                 {question.title}
               </ThemedText>
               {question.line ? (
@@ -400,13 +426,13 @@ function HabitForm({ habit }: { habit?: Habit }) {
               <View style={styles.answers}>
                 {asking === 'leave' ? (
                   <>
-                    <Button label="Keep editing" onPress={() => setAsking(null)} />
+                    <Button label="Keep editing" onPress={stay} />
                     <Button label="Discard" variant="plain" onPress={close} />
                   </>
                 ) : (
                   <>
                     <Button label="Archive" onPress={archive} />
-                    <Button label="Keep it" variant="plain" onPress={() => setAsking(null)} />
+                    <Button label="Keep it" variant="plain" onPress={stay} />
                   </>
                 )}
               </View>

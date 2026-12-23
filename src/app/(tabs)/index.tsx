@@ -20,7 +20,7 @@ import { HomeWords } from '@/components/home/home-words';
 import { InkHomeHeader } from '@/components/home/ink-home-header';
 import { COVER_FADE, NightCover } from '@/components/home/night-cover';
 import { SkyHomeHeader } from '@/components/home/sky-home-header';
-import { useWeekParty } from '@/components/home/use-week-party';
+import { useWeekParty, type WeekParty } from '@/components/home/use-week-party';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Layout, Spacing } from '@/constants/theme';
@@ -35,10 +35,11 @@ import { softSuccess, tickTap, tinyTap } from '@/utils/haptics';
 /** The last tick pops and the smile widens before the face falls asleep. */
 const FALL_ASLEEP = 1400;
 
-/** "Week complete. Five days shown up" */
-function weekLine(count: number): string {
-  const words = numberWord(count);
-  return `Week complete. ${words.charAt(0).toUpperCase()}${words.slice(1)} ${count === 1 ? 'day' : 'days'} shown up`;
+/** "Week complete. You showed up five days" */
+function weekLine({ count, last }: WeekParty): string {
+  const days = `${numberWord(count)} ${count === 1 ? 'day' : 'days'}`;
+  if (!last) return `Week complete. You showed up ${days}`;
+  return `Last week complete. ${days.charAt(0).toUpperCase()}${days.slice(1)} done`;
 }
 
 /** Turns true a moment after `asleep` does, straight away on the first paint. */
@@ -91,7 +92,11 @@ export default function HomeScreen() {
   // The empty line is the instruction for the button under it, so it always shows.
   const line = !bearCommentsOn && !empty ? null : party ? weekLine(party) : homeLine(moment);
   const mood: FaceMood = party ? 'celebrating' : asleep || paused ? 'asleep' : 'awake';
-  const label = paused && !party ? 'The face is asleep. Everything is paused' : faceLabel(done, total, asleep);
+  const label = party
+    ? `A happy, laughing face. ${weekLine(party)}`
+    : paused
+      ? 'The face is asleep. Everything is paused'
+      : faceLabel(done, total, asleep);
 
   // Sky, everything done at night: the sleeping moon fills the screen until it's tapped.
   const [listShown, setListShown] = useState(false);
@@ -121,9 +126,8 @@ export default function HomeScreen() {
     <HomeWords greeting={greeting} line={line} onSky={size.wordsOnSky} announce={focused && !covered} />
   );
   const smile = total ? done / total : 0;
-  const header = { scrollY, size, smile, mood, label, party };
-  // With nothing done the sun is just peeking over the hill. An empty or paused day isn't
-  // waiting for anything, so its whole face stays in view.
+  const header = { scrollY, size, smile, mood, label, party: party?.count ?? null };
+  // An empty or paused day isn't waiting for anything, so the sun sits a little higher.
   const climb = empty ? 0.5 : paused ? Math.max(0.25, smile) : smile;
   // Dark icons over a light face or sky, light icons over a dark one.
   const barStyle = ink ? (theme.isDark ? 'dark' : 'light') : theme.isDark ? 'light' : 'dark';
@@ -155,7 +159,7 @@ export default function HomeScreen() {
           <View style={[styles.list, ink ? styles.inkList : styles.skyList]}>
             {paused ? (
               <View style={styles.startAgain}>
-                <Button label="Start again" variant="soft" onPress={endPause} />
+                <Button label="Resume" variant="soft" onPress={endPause} />
               </View>
             ) : null}
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { BreathingCircle } from '@/components/meditation/breathing-circle';
@@ -20,7 +20,7 @@ import { toDayKey } from '@/utils/date';
 import { gentleFinish } from '@/utils/haptics';
 
 /** Breathing reset: a guided cyclic-sighing session of 1 or 5 minutes. */
-export function BreathingSession() {
+export function BreathingSession({ onDone }: { onDone: () => void }) {
   const [minutes, setMinutes] = useState<BreathingMinutes>(1);
   const breaths = breathsFor(minutes);
   const durationMs = breaths * BREATH_CYCLE_MS;
@@ -43,6 +43,14 @@ export function BreathingSession() {
   }, [status, isActive, markDone]);
 
   const { breath, phase } = breathAt(durationMs - remainingMs);
+  const ticks = isActive('breathing');
+
+  // Android and web read the live region below; iPhone has none.
+  const finish = `That’s ${breaths} breaths. Take a moment before you move on.`;
+  const spoken = running ? phase.label : status === 'done' ? finish : null;
+  useEffect(() => {
+    if (spoken && process.env.EXPO_OS === 'ios') AccessibilityInfo.announceForAccessibility(spoken);
+  }, [spoken]);
 
   return (
     <View style={styles.wrap}>
@@ -55,6 +63,7 @@ export function BreathingSession() {
         value={minutes}
         onChange={setMinutes}
         disabled={running}
+        label="How long"
       />
 
       <ThemedText type="body" themeColor="textSecondary">
@@ -65,36 +74,43 @@ export function BreathingSession() {
         <BreathingCircle running={running} done={status === 'done'} />
       </View>
 
-      <View style={styles.status} accessibilityLiveRegion="polite">
-        {running ? (
-          <>
+      <View style={styles.status}>
+        {/* Always here, so a change inside it is read out. The breath count stays outside. */}
+        <View accessibilityLiveRegion="polite">
+          {running ? (
             <ThemedText type="title" style={styles.center}>
               {phase.label}
             </ThemedText>
-            <ThemedText type="subhead" themeColor="textSecondary" style={styles.center}>
-              Breath {Math.min(breath + 1, breaths)} of {breaths}
-            </ThemedText>
-          </>
-        ) : status === 'done' ? (
-          <Animated.View entering={FadeIn.duration(600)}>
-            <ThemedText type="title" style={styles.center}>
-              That’s {breaths} breaths
-            </ThemedText>
-            <ThemedText type="subhead" themeColor="textSecondary" style={styles.center}>
-              Take a moment before you move on.
-            </ThemedText>
-          </Animated.View>
-        ) : (
+          ) : status === 'done' ? (
+            <Animated.View entering={FadeIn.duration(600)}>
+              <ThemedText type="title" style={styles.center}>
+                That’s {breaths} breaths
+              </ThemedText>
+              <ThemedText type="subhead" themeColor="textSecondary" style={styles.center}>
+                {ticks ? 'Ticked for today. Take a moment.' : 'Take a moment before you move on.'}
+              </ThemedText>
+            </Animated.View>
+          ) : null}
+        </View>
+        {running ? (
+          <ThemedText type="subhead" themeColor="textSecondary" style={styles.center}>
+            Breath {Math.min(breath + 1, breaths)} of {breaths}
+          </ThemedText>
+        ) : status === 'done' ? null : (
           <ThemedText type="footnote" themeColor="textTertiary" style={styles.center}>
             Stop if you feel lightheaded.
           </ThemedText>
         )}
       </View>
 
-      <Button
-        label={running ? 'Stop' : status === 'done' ? 'Start again' : 'Start'}
-        onPress={running ? reset : start}
-      />
+      {status === 'done' ? (
+        <View style={styles.after}>
+          <Button label="Done" onPress={onDone} />
+          <Button label="Breathe again" variant="plain" onPress={start} />
+        </View>
+      ) : (
+        <Button label={running ? 'Stop' : 'Start'} onPress={running ? reset : start} />
+      )}
     </View>
   );
 }
@@ -115,6 +131,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Spacing.xs,
     marginBottom: Spacing.lg,
+  },
+  after: {
+    gap: Spacing.xs,
   },
   center: {
     textAlign: 'center',

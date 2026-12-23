@@ -7,6 +7,7 @@ import { GroupNote } from '@/components/settings/settings-group';
 import { Button } from '@/components/ui/button';
 import { PlainRow, PlainSwitchRow } from '@/components/ui/plain-row';
 import { Spacing } from '@/constants/theme';
+import { useHabits } from '@/context/habits';
 import { usePreferences } from '@/context/preferences';
 import { describeReminder } from '@/data/reminders';
 import { isQuietTime } from '@/lib/reminder-scheduler';
@@ -19,14 +20,21 @@ const native = process.env.EXPO_OS === 'ios' || process.env.EXPO_OS === 'android
  * way to add a second reminder.
  */
 export function ReminderSetting() {
-  const { reminder, reminderOn, setReminderOn, bedtime, wakeTime } = usePreferences();
+  const { reminder, reminderOn, setReminderOn, reminderOffIds, bedtime, wakeTime } = usePreferences();
+  const { habits, activePause } = useHabits();
   const plan = useReminderPlan();
   const { granted, request } = useReminderPermission();
   const quiet = isQuietTime(reminder.minutes, bedtime, wakeTime);
 
   let status = 'Off';
   if (reminderOn) {
-    status = plan ? `Next: “${plan.body}”` : 'On, once a day at most';
+    status = plan
+      ? `Next: “${plan.body}”`
+      : activePause
+        ? 'Quiet while everything is paused'
+        : habits.every((habit) => reminderOffIds.includes(habit.id))
+          ? 'On, but there’s no habit for it to mention'
+          : 'On, once a day at most';
   }
 
   return (
@@ -47,7 +55,7 @@ export function ReminderSetting() {
       </View>
       {reminderOn && quiet ? (
         <GroupNote>
-          This time falls in your quiet hours, so it won’t be sent. Pick an earlier moment.
+          This time falls in your quiet hours, so it won’t be sent. Pick a time outside them.
         </GroupNote>
       ) : null}
       {reminderOn && native && granted === false ? (

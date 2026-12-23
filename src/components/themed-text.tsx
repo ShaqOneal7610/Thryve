@@ -1,9 +1,10 @@
-import { Text, type TextProps } from 'react-native';
+import type { ComponentProps } from 'react';
+import { Text } from 'react-native';
 
 import { Typography, type ThemeColor, type TypographyVariant } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-export type ThemedTextProps = TextProps & {
+export type ThemedTextProps = ComponentProps<typeof Text> & {
   /** Text style from `Typography`. */
   type?: TypographyVariant;
   /** Palette color for the text. Defaults to `text`. */

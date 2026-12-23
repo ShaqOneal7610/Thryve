@@ -15,6 +15,7 @@ export function ReminderNote({ habit, ledger }: { habit: Habit; ledger: Ledger }
   const { reminderOn, reminderOffIds, setReminderOffIds, reminderKeptIds, setReminderKeptIds } =
     usePreferences();
 
+  if (!reminderOn) return null;
   if (reminderOffIds.includes(habit.id)) {
     return (
       <View style={styles.note}>
@@ -32,13 +33,13 @@ export function ReminderNote({ habit, ledger }: { habit: Habit; ledger: Ledger }
     );
   }
 
-  if (!reminderOn || reminderKeptIds.includes(habit.id) || !cueDoingTheWork(ledger, habit)) {
+  if (reminderKeptIds.includes(habit.id) || !cueDoingTheWork(ledger, habit)) {
     return null;
   }
   return (
     <View style={styles.note}>
       <ThemedText themeColor="textSecondary" style={styles.words}>
-        Your cue might be doing the work now. Want to turn the reminder off?
+        Three steady weeks. Want to turn this reminder off?
       </ThemedText>
       <View style={styles.actions}>
         <Button

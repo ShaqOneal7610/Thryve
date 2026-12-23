@@ -36,7 +36,7 @@ export function tidyCue({ lead, moment }: CueParts): CueParts {
 }
 
 export function tidyAction(action: string): string {
-  return trimEnd(action.replace(/^\s*I will\s+/i, ''));
+  return trimEnd(action.replace(/^\s*I(?: will|['’]ll)\s+/i, ''));
 }
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();

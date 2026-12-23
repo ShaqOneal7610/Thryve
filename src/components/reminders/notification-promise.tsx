@@ -8,7 +8,7 @@ import { useTheme } from '@/hooks/use-theme';
 
 /** The words of the promise, also used when asking for notification permission. */
 export const NOTIFICATION_PROMISE =
-  'One reminder a day at most. Never at night. Never about what you missed. Never about your mood.';
+  'One reminder a day at most. Never at night. Just your cue and one small thing. Never about your mood.';
 
 /**
  * The Notification Promise, in plain words. Shown in Settings and in onboarding when asking

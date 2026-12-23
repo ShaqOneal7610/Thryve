@@ -45,18 +45,19 @@ export function homeGreeting(moment: HomeMoment): string {
 export function homeLine(moment: HomeMoment): string {
   const { hour, done, total, paused, cameBack, goEasy } = moment;
   const left = total - done;
-  if (paused) return 'Everything is paused. Rest up.';
+  if (paused) return 'Everything is paused. Take your time';
   if (total === 0) return 'Pick one small thing to start';
   if (left <= 0) {
-    if (isLate(hour)) {
-      return total === 1 ? 'All done. See you tomorrow.' : `All ${numberWord(total)} done. See you tomorrow.`;
-    }
-    return total === 1 ? 'Done for today' : `All ${numberWord(total)} done today`;
+    const all = total === 2 ? 'Both' : `All ${numberWord(total)}`;
+    if (total === 1 && cameBack) return isLate(hour) ? 'You came back. See you tomorrow.' : 'You came back. Done for today';
+    if (isLate(hour)) return total === 1 ? 'All done. See you tomorrow.' : `${all} done. See you tomorrow.`;
+    return total === 1 ? 'Done for today' : `${all} done today`;
   }
   if (done === 0) {
     if (goEasy) return 'Going easy. Tiny versions count.';
     return total === 1 ? 'One small thing today' : `${capital(numberWord(total))} small things today`;
   }
+  if (goEasy && !cameBack) return `${capital(numberWord(done))} done today. Tiny versions count.`;
   const said = left === 1 ? `${capital(numberWord(done))} done today` : `${capital(numberWord(done))} down, ${numberWord(left)} to go`;
   return cameBack && done === 1 ? 'You came back. One done today' : said;
 }

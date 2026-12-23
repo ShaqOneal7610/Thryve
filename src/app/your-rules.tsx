@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Share } from 'react-native';
 
@@ -13,6 +12,7 @@ import { usePreferences } from '@/context/preferences';
 import { buildEmpty, buildSeed } from '@/data/seed';
 import { FALLBACK_NIGHT_START } from '@/lib/reminder-plan';
 import { formatClockTime } from '@/utils/date';
+import { closeScreen } from '@/utils/close-screen';
 
 /**
  * Your rules: every switch in one place, plus the user's own data.
@@ -20,7 +20,9 @@ import { formatClockTime } from '@/utils/date';
  */
 export default function YourRulesSheet() {
   const prefs = usePreferences();
-  const { habits, snapshot, resetTo } = useHabits();
+  const { habits, snapshot, resetTo, checkIns } = useHabits();
+  // Check-ins are hidden in this version, so only someone who has some reads about them.
+  const history = checkIns.length ? 'your habits, their history and your check-ins' : 'your habits and their history';
   const { syncOn, moodBackupOn, deleteEverywhere } = useAuth();
   const [picking, setPicking] = useState<'bedtime' | 'wake' | null>(null);
 
@@ -38,7 +40,7 @@ export default function YourRulesSheet() {
     Alert.alert(
       'Delete on this phone?',
       !syncOn
-        ? 'This clears your habits, their history and your check-ins on this phone. Your settings, like theme and reminder, stay.'
+        ? `This clears ${history} on this phone. Your settings, like theme and reminder, stay.`
         : moodBackupOn
           ? 'This clears your habits, their history and your check-ins on this phone. The copy in your account stays. Your settings, like theme and reminder, stay.'
           : 'This clears your habits, their history and your check-ins on this phone. Your habits stay in your account. Your check-ins aren’t backed up, so they’ll be gone. Your settings, like theme and reminder, stay.',
@@ -70,11 +72,11 @@ export default function YourRulesSheet() {
   return (
     <SheetContent
       title="Your rules"
-      footer={<Button label="Done" variant="secondary" onPress={() => router.back()} />}>
+      footer={<Button label="Done" variant="secondary" onPress={closeScreen} />}>
       <SettingsGroup title="Quiet hours">
         <PlainRow
           title="Bedtime"
-          detail={prefs.bedtime === null ? `Not set, so from ${formatClockTime(FALLBACK_NIGHT_START)}` : formatClockTime(prefs.bedtime)}
+          detail={prefs.bedtime === null ? `Not set. Quiet from ${formatClockTime(FALLBACK_NIGHT_START)}` : formatClockTime(prefs.bedtime)}
           hint="Change when your quiet hours start"
           onPress={() => setPicking('bedtime')}
         />
@@ -102,7 +104,7 @@ export default function YourRulesSheet() {
 
       <SettingsGroup title="Feel">
         <PlainSwitchRow
-          title="Haptics"
+          title="Vibration"
           detail="Soft taps when you tick a habit"
           value={prefs.hapticsOn}
           onValueChange={prefs.setHapticsOn}
@@ -115,7 +117,7 @@ export default function YourRulesSheet() {
         />
         <PlainSwitchRow
           title="Week celebration"
-          detail="A small moment when a week is complete"
+          detail="When you reach your days for the week"
           value={prefs.showWeekSeals}
           onValueChange={prefs.setShowWeekSeals}
         />
@@ -124,7 +126,7 @@ export default function YourRulesSheet() {
       <SettingsGroup title="Your data">
         <PlainRow
           title="Export"
-          detail="Your habits and check-ins, as a text file you share"
+          detail={`${checkIns.length ? 'Your habits and check-ins' : 'Your habits and their history'}, as text you can share`}
           onPress={exportData}
         />
         <PlainRow
@@ -132,7 +134,7 @@ export default function YourRulesSheet() {
           detail={
             syncOn
               ? 'Clears your habits and check-ins here. Your account copy stays'
-              : 'Clears your habits and check-ins'
+              : `Clears ${history}`
           }
           hint="Asks before deleting"
           onPress={deleteOnPhone}

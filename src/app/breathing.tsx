@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,6 +7,7 @@ import { CloseGlyph } from '@/components/ui/glyphs';
 import { IconButton } from '@/components/ui/icon-button';
 import { Layout, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { closeScreen } from '@/utils/close-screen';
 
 /** A minute of breathing, opened from the breathing habit. Finishing it ticks the habit. */
 export default function BreathingScreen() {
@@ -26,14 +26,14 @@ export default function BreathingScreen() {
         showsVerticalScrollIndicator={false}>
         <IconButton
           label="Close"
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          onPress={closeScreen}
           style={styles.close}>
           <CloseGlyph color={theme.text} />
         </IconButton>
         <ThemedText type="largeTitle" accessibilityRole="header">
           Breathe
         </ThemedText>
-        <BreathingSession />
+        <BreathingSession onDone={closeScreen} />
       </ScrollView>
     </View>
   );

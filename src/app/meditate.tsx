@@ -12,6 +12,7 @@ import { Spacing } from '@/constants/theme';
 import { usePreferences } from '@/context/preferences';
 import { meditateDefaults } from '@/data/quiz';
 import { useCountdown } from '@/hooks/use-countdown';
+import { closeScreen } from '@/utils/close-screen';
 import { formatCountdown } from '@/utils/date';
 import { gentleFinish } from '@/utils/haptics';
 
@@ -54,7 +55,7 @@ export default function MeditateScreen() {
         value={mode}
         onChange={setMode}
       />
-      {mode === 'timer' ? <TimerSession initial={defaults.minutes} /> : <BreathingSession />}
+      {mode === 'timer' ? <TimerSession initial={defaults.minutes} /> : <BreathingSession onDone={closeScreen} />}
     </Screen>
   );
 }

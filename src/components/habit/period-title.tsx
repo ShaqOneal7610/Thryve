@@ -36,8 +36,9 @@ export function PeriodTitle({ title, summary, period, first, last, onChange, nam
         <View
           accessible
           accessibilityRole={adjustable ? 'adjustable' : 'header'}
-          accessibilityLabel={title}
-          accessibilityValue={summary ? { text: summary } : undefined}
+          accessibilityLabel={adjustable ? 'Showing' : title}
+          // iPhone reads only the value after a swipe up or down, so the name is part of it.
+          accessibilityValue={adjustable ? { text: summary ? `${title}, ${summary}` : title } : summary ? { text: summary } : undefined}
           accessibilityActions={
             adjustable
               ? [

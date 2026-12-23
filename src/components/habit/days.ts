@@ -115,21 +115,23 @@ export function pageWeeks(
 
 export type DayCounts = { days: number; rests: number; paused: number; tiny: number };
 
-export function countDays(days: (HabitDay | null)[]): DayCounts {
+/** With `today`, days of a pause that are still ahead aren't counted yet. */
+export function countDays(days: (HabitDay | null)[], today?: DayKey): DayCounts {
   const counts = { days: 0, rests: 0, paused: 0, tiny: 0 };
   for (const day of days) {
     if (day?.state === 'done' || day?.state === 'tiny') counts.days += 1;
     if (day?.state === 'tiny') counts.tiny += 1;
     if (day?.state === 'rest') counts.rests += 1;
-    if (day?.state === 'paused') counts.paused += 1;
+    if (day?.state === 'paused' && !(today && day.key > today)) counts.paused += 1;
   }
   return counts;
 }
 
 export const plural = (count: number, one: string) => `${count} ${count === 1 ? one : `${one}s`}`;
 
-/** "17 days, 4 rests". Only says what there is; an empty month says nothing. */
+/** "17 days, 4 rests". Only says what there is; a quiet month says nothing. */
 export function describeCounts({ days, rests, paused }: DayCounts): string {
+  if (!days && !paused) return '';
   return [
     days ? plural(days, 'day') : null,
     rests ? plural(rests, 'rest') : null,

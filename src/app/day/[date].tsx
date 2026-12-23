@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { DayChoices } from '@/components/habit/day-choices';
+import { habitStart } from '@/components/habit/days';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { BackGlyph, ForwardGlyph } from '@/components/ui/glyphs';
@@ -14,9 +15,8 @@ import { useHabits } from '@/context/habits';
 import { activitySource, describeActivity } from '@/data/activity';
 import { useTheme } from '@/hooks/use-theme';
 import { formatLongDate, fromDayKey, shiftDay, toDayKey, type DayKey } from '@/utils/date';
+import { closeScreen as close } from '@/utils/close-screen';
 import { softTap, tinyTap } from '@/utils/haptics';
-
-const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 /** A real calendar day, not just the right shape ("2026-02-31" isn't one). */
 const isDay = (value: string | undefined): value is DayKey =>
@@ -24,12 +24,12 @@ const isDay = (value: string | undefined): value is DayKey =>
 
 /**
  * One day, for one habit (`?habit=`) or for all of them. Opened from the days on the habit
- * page. The arrows step a day at a time, up to today.
+ * page. The arrows step a day at a time, from a month before the first day up to today.
  */
 export default function DaySheet() {
   const theme = useTheme();
   const { date, habit: habitId } = useLocalSearchParams<{ date: string; habit?: string }>();
-  const { library, ledger } = useHabits();
+  const { library, ledger, startedOn, completedOn, tinyOn } = useHabits();
   const { today } = ledger;
   // "Close", since "Done" is one of the choices above it.
   const done = <Button label="Close" onPress={close} />;
@@ -48,7 +48,22 @@ export default function DaySheet() {
   const isToday = date === today;
   // Always two lines, so nothing moves while stepping through days.
   const [weekday, rest] = formatLongDate(fromDayKey(date)).split(', ');
-  const go = (days: number) => router.setParams({ date: shiftDay(date, days) });
+  // Far enough back to fill in days from before the app, but not forever.
+  const start = habit ? habitStart(ledger, habit.id, startedOn[habit.id]) : (ledger.firstDay ?? today);
+  const oldest = shiftDay(start, -31);
+  const go = (days: number) => {
+    const next = shiftDay(date, days);
+    router.setParams({ date: next });
+    // The arrow keeps the focus, so the new day is said out loud.
+    const state = !habit
+      ? ''
+      : tinyOn(next).includes(habit.id)
+        ? ', tiny version done'
+        : completedOn(next).includes(habit.id)
+          ? ', done'
+          : ', not logged';
+    AccessibilityInfo.announceForAccessibility(`${formatLongDate(fromDayKey(next))}${state}`);
+  };
 
   return (
     <SheetContent
@@ -56,7 +71,7 @@ export default function DaySheet() {
       subtitle={habit?.title}
       footer={
         <View style={styles.footer}>
-          <IconButton label="Previous day" soft onPress={() => go(-1)}>
+          <IconButton label="Previous day" soft disabled={date <= oldest} onPress={() => go(-1)}>
             <BackGlyph color={theme.text} size={20} />
           </IconButton>
           <View style={styles.done}>{done}</View>

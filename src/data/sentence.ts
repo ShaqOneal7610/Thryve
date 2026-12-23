@@ -42,10 +42,10 @@ const LIBRARY: Record<string, { action: string; past: string; verb: string }> = 
 };
 
 /** Lower case for an ordinary first word; names like "TikTok" or "I" keep their capitals. */
-const lowerFirst = (text: string) =>
+export const lowerFirst = (text: string) =>
   /^([A-Z][a-z]+|A)(?![A-Za-z])/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
-const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-const trimEnd = (text: string) => text.trim().replace(/[.,\s]+$/, '');
+export const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const trimEnd = (text: string) => text.trim().replace(/[.,!?\s]+$/, '');
 
 type Named = Pick<Habit, 'id' | 'title' | 'custom'>;
 
@@ -59,15 +59,20 @@ export function actionOf(habit: Named, libraryTitle?: string): string {
 
 /** The name shown on Home, from what was typed after "I will". */
 export function titleOf(action: string): string {
-  return upperFirst(trimEnd(action).replace(/^I will\s+/i, ''));
+  return upperFirst(trimEnd(action).replace(/^I(?: will|['’]ll)\s+/i, ''));
 }
 
 export type PlanSentence = { cue: string | null; action: string };
 
-/** The two lines at the foot of the habit page: "After I brush my teeth," / "I stretch." */
+/**
+ * The two lines at the foot of the habit page: "After I brush my teeth," / "I stretch."
+ * Without a verb we know it says "I will", which is what it was typed after.
+ */
 export function planLines(habit: Named & Pick<Habit, 'cue'>, libraryTitle?: string): PlanSentence {
   const cue = habit.cue?.trim();
-  return { cue: cue ? `${trimEnd(cue)},` : null, action: `I ${actionOf(habit, libraryTitle)}.` };
+  const action = actionOf(habit, libraryTitle).replace(/^I(?: will|['’]ll)\s+/i, '');
+  const known = pastTense(action.split(/\s+/)[0] ?? '') !== null;
+  return { cue: cue ? `${trimEnd(cue)},` : null, action: `I ${known ? '' : 'will '}${action}.` };
 }
 
 // ─── Past tense ─────────────────────────────────────────────────────────────
@@ -85,7 +90,7 @@ const REGULAR = new Set(
   ('ask bake breathe brush call check chop clean climb close cook count cycle dance dust floss fold ' +
     'garden hug hike iron journal jog jump kick knit laugh listen lift look meditate mop move open ' +
     'organize pack paint play plan practice pray prepare rake reach relax rest review rinse roll save ' +
-    'say share smile sketch skip start step stretch study sweep talk text thank tidy try turn type use ' +
+    'say share smile sketch skip start step stretch study sweep talk text thank tidy turn type use ' +
     'visit wait walk wash watch water wipe work').split(' ')
 );
 
@@ -106,6 +111,10 @@ export function pastTense(verb: string): string | null {
 const STOPS_THE_OBJECT =
   /^(for|at|in|on|with|before|after|until|by|to|from|about|every|each|and|a|an|the|some|one|two|three|four|five|six|seven|eight|nine|ten|\d.*)$/i;
 
+/** Verbs that say too little alone: "you showed up and made". */
+const NEEDS_OBJECT =
+  /^(do|get|have|make|put|take|give|go|set|keep|use|turn|send|bring|find|leave|spend|wear|lie|check|open|close|start|tell|say|think|buy|feed|look)$/i;
+
 /**
  * What to say after "you showed up": "stretched", "walked outside", "made your bed". Null
  * when the title doesn't start with a known verb; then the page just says "you showed up".
@@ -116,7 +125,9 @@ export function pastAction(habit: Named, libraryTitle?: string): string | null {
   const [first = '', ...rest] = trimEnd(habit.title).split(/\s+/);
   const past = pastTense(first);
   if (!past) return null;
-  const needsObject = /^(do|get|have|make|put|take|give|go|set|keep|use|turn|send|bring|find|leave|spend)$/i.test(first);
+  const needsObject = NEEDS_OBJECT.test(first);
+  // "called someone I miss" can't be said back to them.
+  if (rest.some((word) => /^(i|me|i['’]\w+)$/i.test(word))) return needsObject ? null : past;
   if (rest.length === 0) return needsObject ? null : past;
   const plain = rest.length <= 3 && !STOPS_THE_OBJECT.test(rest[0]);
   if (plain || (needsObject && rest.length <= 4)) {
@@ -129,7 +140,8 @@ export function pastAction(habit: Named, libraryTitle?: string): string | null {
 export function doneWord(habit: Named, libraryTitle?: string): string {
   const entry = LIBRARY[habit.id];
   if (entry && (libraryTitle === undefined || libraryTitle === habit.title)) return entry.verb;
-  const past = pastTense(trimEnd(habit.title).split(/\s+/)[0] ?? '');
+  const [verb = ''] = trimEnd(habit.title).split(/\s+/);
+  const past = NEEDS_OBJECT.test(verb) ? null : pastTense(verb);
   return past ? upperFirst(past) : 'Done';
 }
 

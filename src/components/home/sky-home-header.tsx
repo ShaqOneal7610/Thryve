@@ -32,10 +32,13 @@ const STARS = [
   [225, 200, 1.3], [31, 192, 1.3], [304, 182, 1], [215, 266, 2],
 ] as const;
 
-/** Where the sun sits for each quarter of the day's habits. */
+/**
+ * Where the sun sits for each quarter of the day's habits. The picture starts at 262, but
+ * there the hill hides the smile, or cuts it so that it looks like a frown.
+ */
 const CLIMB = [0, 0.25, 0.5, 0.75, 1];
 const CLIMB_X = [14, 42, 76, 102, 120];
-const CLIMB_Y = [262, 216, 178, 160, 146];
+const CLIMB_Y = [226, 216, 178, 160, 146];
 const SUN = 150;
 
 const Dots = memo(function Dots({

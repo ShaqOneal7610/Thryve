@@ -15,14 +15,16 @@ type PlainRowProps = {
   hint?: string;
   /** Replaces the arrow. */
   trailing?: ReactNode;
+  /** At large text, drops what's trailing under the words instead of squeezing them. */
+  wraps?: boolean;
 };
 
 /** One row on the plain background: a name, a small line, and space. No icon, card or line. */
-export function PlainRow({ title, detail, onPress, hint, trailing }: PlainRowProps) {
+export function PlainRow({ title, detail, onPress, hint, trailing, wraps }: PlainRowProps) {
   const theme = useTheme();
   const content = (
     <>
-      <View style={styles.text}>
+      <View style={[styles.text, wraps && styles.wideText]}>
         <ThemedText type="row">{title}</ThemedText>
         {detail ? (
           <ThemedText type="subhead" themeColor="textSecondary">
@@ -33,7 +35,7 @@ export function PlainRow({ title, detail, onPress, hint, trailing }: PlainRowPro
       {trailing ?? (onPress ? <ForwardGlyph color={theme.textSecondary} size={18} /> : null)}
     </>
   );
-  if (!onPress) return <View style={styles.row}>{content}</View>;
+  if (!onPress) return <View style={[styles.row, wraps && styles.wrap]}>{content}</View>;
   return (
     <Pressable
       accessibilityRole="button"
@@ -86,6 +88,12 @@ const styles = StyleSheet.create({
   text: {
     flex: 1,
     gap: 3,
+  },
+  wideText: {
+    flexBasis: 190,
+  },
+  wrap: {
+    flexWrap: 'wrap',
   },
   pressed: {
     opacity: 0.6,

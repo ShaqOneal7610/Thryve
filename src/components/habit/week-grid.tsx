@@ -43,12 +43,13 @@ export function WeekGrid({ weeks, today, width, wave, onDay }: WeekGridProps) {
 
   // Where the finger went down. With a screen reader or a keyboard there is none.
   const touch = useRef<{ x: number; y: number } | null>(null);
+  // Without a finger, start from the last day here. The sheet steps through the rest.
+  const openLast = () =>
+    onDay(weeks.flat().findLast((day) => day.key <= today)?.key ?? today);
   const open = () => {
     const point = touch.current;
     touch.current = null;
-    // Without a finger, start from the last day here. The sheet steps through the rest.
-    const last = weeks.flat().findLast((day) => day.key <= today)?.key ?? today;
-    if (!point) return onDay(last);
+    if (!point) return openLast();
     const at = (position: number, count: number) =>
       Math.min(count - 1, Math.max(0, Math.floor((position + GAP / 2) / pitch)));
     const { key } = weeks[at(point.x, GRID_WEEKS)][at(point.y, 7)];
@@ -58,8 +59,10 @@ export function WeekGrid({ weeks, today, width, wave, onDay }: WeekGridProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Edit a day. ${plural(counts.days, 'day')} done and ${plural(counts.rests, 'rest day')} in these 15 weeks`}
+      accessibilityLabel={`Edit a day.${counts.days ? ` ${plural(counts.days, 'day')} done${counts.rests ? ` and ${plural(counts.rests, 'rest day')}` : ''} in these 15 weeks` : ''}`}
       accessibilityHint="Opens the latest day. You can step through the days from there"
+      // VoiceOver would otherwise press the middle of the grid.
+      onAccessibilityTap={openLast}
       onPressIn={({ nativeEvent: { locationX: x, locationY: y } }) => {
         touch.current = Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
       }}

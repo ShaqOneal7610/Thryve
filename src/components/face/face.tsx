@@ -7,8 +7,6 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withDelay,
-  withRepeat,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
@@ -66,16 +64,14 @@ export function FaceFeatures({
 
   useEffect(() => {
     if (reduceMotion || mood !== 'awake') return;
-    lids.set(
-      withRepeat(
-        withDelay(
-          BLINK_EVERY - BLINK * 2,
-          withSequence(withTiming(0.1, { duration: BLINK }), withTiming(1, { duration: BLINK }))
-        ),
-        -1
-      )
-    );
+    // A plain timer: a delayed, repeating animation would keep the phone drawing every frame.
+    const timer = setInterval(() => {
+      lids.set(
+        withSequence(withTiming(0.1, { duration: BLINK }), withTiming(1, { duration: BLINK }))
+      );
+    }, BLINK_EVERY);
     return () => {
+      clearInterval(timer);
       cancelAnimation(lids);
       lids.set(1);
     };

@@ -119,8 +119,14 @@ export const EARLY_CELEBRATION_DAYS = 14;
 export const HISTORY_DAYS = 53 * 7;
 
 /** The tiny version, with a fallback for habits made before tiny versions existed. */
+/** True when someone gave it a tiny version that differs from the habit itself. */
+export function hasOwnTiny(habit: Habit): boolean {
+  const tiny = habit.tinyAction?.trim().toLowerCase();
+  return !!tiny && tiny !== habit.title.trim().toLowerCase();
+}
+
 export function tinyFor(habit: Habit): string {
-  return habit.tinyAction?.trim() || 'A smaller version counts';
+  return hasOwnTiny(habit) ? habit.tinyAction!.trim() : 'A smaller version counts';
 }
 
 export function targetFor(habit: Habit): number {

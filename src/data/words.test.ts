@@ -17,6 +17,10 @@ describe('the line on Home', () => {
     assert.equal(line(4, 4), 'All four done today');
     assert.equal(line(4, 4, 21), 'All four done. See you tomorrow.');
     assert.equal(line(1, 1, 21), 'All done. See you tomorrow.');
+    assert.equal(line(2, 2), 'Both done today');
+    assert.equal(line(2, 2, 21), 'Both done. See you tomorrow.');
+    assert.equal(homeLine({ hour: 9, done: 1, total: 1, cameBack: true }), 'You came back. Done for today');
+    assert.equal(homeLine({ hour: 9, done: 1, total: 4, goEasy: true }), 'One done today. Tiny versions count.');
     assert.equal(line(0, 0), 'Pick one small thing to start');
   });
   it('never nudges about the last one', () => {
@@ -80,16 +84,23 @@ describe('the sentence', () => {
       action: 'I stretch for 5 minutes.',
     });
     assert.equal(planLines(custom('Read')).cue, null);
+    const says = (title: string) => planLines(custom(title)).action;
+    assert.equal(says('Not use my phone in bed'), 'I will not use my phone in bed.');
+    assert.equal(says('Be in bed by 11'), 'I will be in bed by 11.');
+    assert.equal(says('Stretch!'), 'I stretch.');
+    assert.equal(says('I’ll read'), 'I read.');
   });
   it('says what was done in plain past tense, or nothing', () => {
     const cases: [string, string | null][] = [
       ['Stretch for 5 minutes', 'stretched'], ['Read two pages', 'read'], ['Drink water', 'drank water'],
       ['Walk outside', 'walked outside'], ['Make my bed', 'made your bed'], ['Study', 'studied'],
       ['Jog', 'jogged'], ['Yoga', null], ['Do', null], ['Meditate for a minute', 'meditated'],
-      ['Go to the gym', 'went to the gym'],
+      ['Go to the gym', 'went to the gym'], ['Wear my retainer every night', 'wore your retainer every night'],
+      ['Try to sleep by 11', null], ['Call someone I miss', 'called'], ['Think of three good things', 'thought of three good things'],
     ];
     for (const [title, past] of cases) assert.equal(pastAction(custom(title)), past, title);
     assert.equal(doneWord(custom('Read two pages')), 'Read');
     assert.equal(doneWord(custom('Yoga')), 'Done');
+    assert.equal(doneWord(custom('Make my bed')), 'Done');
   });
 });

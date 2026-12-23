@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -12,6 +11,7 @@ import { usePreferences } from '@/context/preferences';
 import { useTheme } from '@/hooks/use-theme';
 import type { PauseReason } from '@/types/habits';
 import { formatLongDate, fromDayKey } from '@/utils/date';
+import { closeScreen } from '@/utils/close-screen';
 
 const REASONS: { id: PauseReason; label: string }[] = [
   { id: 'exams', label: 'Exams' },
@@ -39,13 +39,13 @@ export default function PauseSheet() {
     return (
       <SheetContent
         title="Paused"
-        subtitle={`${since}${pausedFor ? `, ${reasonLabel(pausedFor).toLowerCase()}` : ''}. Your habits and history are all still here.`}
+        subtitle={`${since}${pausedFor && pausedFor !== 'other' ? `, ${reasonLabel(pausedFor).toLowerCase()}` : ''}. Your habits and history are all still here.`}
         footer={
           <Button
-            label="Start again"
+            label="Resume"
             onPress={() => {
               endPause();
-              router.back();
+              closeScreen();
             }}
           />
         }>
@@ -59,14 +59,14 @@ export default function PauseSheet() {
   return (
     <SheetContent
       title="Pause"
-      subtitle="For exams, illness or a trip. Your reminder and weekly targets go quiet and nothing is lost. No time limit, always free."
+      subtitle="For exams, illness or a trip. Your reminder and weekly targets go quiet and everything is kept. No time limit, always free."
       footer={
         <Button
           label="Pause"
           onPress={() => {
             const id = startPause();
             if (reason) setPauseReasons({ ...pauseReasons, [id]: reason });
-            router.back();
+            closeScreen();
           }}
         />
       }>

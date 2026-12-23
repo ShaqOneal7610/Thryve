@@ -5,8 +5,10 @@
  */
 
 import { currentPause, habitGapDays, type Ledger } from '@/data/gentle';
-import { tinyFor } from '@/data/habits';
+import { hasOwnTiny, tinyFor } from '@/data/habits';
 import type { Reminder } from '@/data/reminders';
+import { lowerFirst, upperFirst } from '@/data/sentence';
+import { dayPart } from '@/data/today';
 import type { Habit, Pause } from '@/types/habits';
 import { toDayKey, type DayKey } from '@/utils/date';
 
@@ -51,31 +53,34 @@ export function isQuietTime(minutes: number, bedtime: number | null, wakeTime: n
 }
 
 /** "After I brush my teeth" → "After you brush your teeth". */
-export function secondPerson(cue: string): string {
-  return cue
+export function secondPerson(text: string): string {
+  return text
     .trim()
-    .replace(/^after i\b/i, 'After you')
-    .replace(/^when i\b/i, 'When you')
-    .replace(/^before i\b/i, 'Before you')
-    .replace(/\bmy\b/gi, 'your')
-    .replace(/\bI\b/g, 'you');
+    .replace(/^(after|when|before) i\b/i, (match) => `${match.slice(0, -1)}I`)
+    .replace(/\bI(?:['’]m| am)\b/g, 'you’re')
+    .replace(/\bI['’](ll|ve|d)\b/g, 'you’$1')
+    .replace(/\bI\b/g, 'you')
+    .replace(/\bmyself\b/gi, 'yourself')
+    .replace(/\bmy\b/gi, 'your');
 }
 
-function lowerFirst(text: string): string {
-  return text ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+/**
+ * The reminder text for one habit. Names the cue and the action; nothing else. The cue is
+ * left out when it belongs to another time of day.
+ */
+export function reminderBody(habit: Habit, tiny: boolean, withCue = true): string {
+  const own = tiny && hasOwnTiny(habit);
+  const action = secondPerson(lowerFirst((own ? tinyFor(habit) : habit.title).trim())).replace(/[.!?]+$/, '');
+  const cue = withCue ? secondPerson(habit.cue ?? '') : '';
+  const said = cue ? `${cue}: ${action}.` : `${upperFirst(action)}.`;
+  return tiny ? `${said} ${own ? 'The tiny' : 'A smaller'} version counts too.` : said;
 }
 
-/** The reminder text for one habit. Names the cue and the action; nothing else. */
-export function reminderBody(habit: Habit, tiny: boolean): string {
-  const action = habit.title.trim().replace(/\.$/, '');
-  if (tiny) {
-    const small = tinyFor(habit).replace(/\.$/, '');
-    return habit.cue?.trim()
-      ? `${secondPerson(habit.cue)}: ${lowerFirst(small)}. Tiny counts today.`
-      : `${small}. Tiny counts today.`;
-  }
-  if (!habit.cue?.trim()) return `${action}.`;
-  return `${secondPerson(habit.cue)}: ${lowerFirst(action)}.`;
+/** "After you wake up" has no place in an evening reminder. */
+function cueFits(habit: Habit, reminder: Reminder): boolean {
+  const words = ANCHOR_WORDS[reminder.anchor];
+  if (words) return words.test(habit.cue ?? '');
+  return dayPart(habit.cue) === (reminder.minutes < 12 * 60 ? 'morning' : 'later');
 }
 
 const ANCHOR_WORDS: Record<Reminder['anchor'], RegExp | null> = {
@@ -112,7 +117,7 @@ function planDay(input: PlanInput, offset: number): ReminderPlan | null {
     if (ledger.doneOn(day).includes(habit.id) || ledger.tinyOn(day).includes(habit.id)) continue;
     const gap = habitGapDays(then, habit.id, input.startedOn[habit.id]);
     if (gap >= QUIET_AFTER_GAP_DAYS) continue;
-    return { at, habitId: habit.id, body: reminderBody(habit, gap >= 1) };
+    return { at, habitId: habit.id, body: reminderBody(habit, gap >= 1, cueFits(habit, reminder)) };
   }
   return null;
 }

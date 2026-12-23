@@ -52,8 +52,8 @@ export function Tick({ title, state, auto, onPress, onTiny }: TickProps) {
       accessibilityValue={
         state === 'tiny' ? { text: 'Tiny version done' } : auto ? { text: 'Filled in from your activity' } : undefined
       }
-      accessibilityHint={on ? undefined : 'Hold for the tiny version'}
-      accessibilityActions={state === 'tiny' ? undefined : [{ name: 'tiny', label: 'Log the tiny version' }]}
+      accessibilityHint={auto ? 'It can’t be changed here' : on ? undefined : 'Hold for the tiny version'}
+      accessibilityActions={auto || state === 'tiny' ? undefined : [{ name: 'tiny', label: 'Log the tiny version' }]}
       onAccessibilityAction={(event) => {
         if (event.nativeEvent.actionName === 'tiny') onTiny();
       }}

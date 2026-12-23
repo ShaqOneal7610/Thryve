@@ -9,6 +9,8 @@ type SegmentedControlProps<T extends string | number> = {
   value: T;
   onChange: (value: T) => void;
   disabled?: boolean;
+  /** Names the group for screen readers. */
+  label?: string;
 };
 
 /** iOS-style segmented control: a quiet track with the selected segment raised. */
@@ -17,12 +19,14 @@ export function SegmentedControl<T extends string | number>({
   value,
   onChange,
   disabled,
+  label,
 }: SegmentedControlProps<T>) {
   const theme = useTheme();
 
   return (
     <View
       accessibilityRole="radiogroup"
+      accessibilityLabel={label}
       style={[styles.track, { backgroundColor: theme.surfaceMuted }, disabled && styles.disabled]}>
       {options.map((option) => {
         const selected = option.value === value;
@@ -57,7 +61,7 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 48,
     borderRadius: Radius.md - Spacing.xs,
     alignItems: 'center',
     justifyContent: 'center',
