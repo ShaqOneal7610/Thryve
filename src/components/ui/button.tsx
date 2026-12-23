@@ -15,10 +15,10 @@ type ButtonProps = {
   label: string;
   onPress: () => void;
   /**
-   * `primary` is the screen's one main action; `secondary` is an outlined choice among
-   * equals (e.g. sign-in options); `plain` is a quiet text button.
+   * `primary` is the screen's one main action; `secondary` is a soft choice among equals;
+   * `soft` is a small pill beside something ("Edit"); `plain` is a quiet text button.
    */
-  variant?: 'primary' | 'secondary' | 'plain';
+  variant?: 'primary' | 'secondary' | 'soft' | 'plain';
   disabled?: boolean;
   /** Optional leading icon, used by `secondary` buttons. */
   icon?: IconName;
@@ -43,7 +43,7 @@ export function Button({
   const scale = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   const isPrimary = variant === 'primary';
-  const isSecondary = variant === 'secondary';
+  const isSoft = variant === 'secondary' || variant === 'soft';
 
   return (
     <Pressable
@@ -61,21 +61,16 @@ export function Button({
       }}>
       <Animated.View
         style={[
-          isPrimary || isSecondary ? styles.primary : styles.plain,
+          variant === 'plain' ? styles.plain : variant === 'soft' ? styles.soft : styles.primary,
           isPrimary && { backgroundColor: theme.accent },
-          isSecondary && [
-            styles.secondary,
-            { backgroundColor: theme.surface, borderColor: theme.separator },
-          ],
+          isSoft && { backgroundColor: theme.surfaceMuted },
           disabled && styles.disabled,
           animatedStyle,
         ]}>
         {icon ? <Icon name={icon} size={20} color="text" /> : null}
         <ThemedText
-          type="headline"
-          style={{
-            color: isPrimary ? theme.onAccent : isSecondary ? theme.text : theme.accentText,
-          }}>
+          type={variant === 'soft' ? 'pill' : variant === 'plain' ? 'headline' : 'button'}
+          style={[styles.label, { color: isPrimary ? theme.onAccent : theme.text }]}>
           {label}
         </ThemedText>
       </Animated.View>
@@ -85,7 +80,7 @@ export function Button({
 
 const styles = StyleSheet.create({
   primary: {
-    minHeight: 54,
+    minHeight: 58,
     borderRadius: Radius.full,
     paddingHorizontal: Spacing.xxl,
     alignItems: 'center',
@@ -93,11 +88,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Spacing.sm,
   },
-  secondary: {
-    borderWidth: StyleSheet.hairlineWidth * 2,
+  soft: {
+    minHeight: 48,
+    borderRadius: Radius.full,
+    paddingHorizontal: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  label: {
+    textAlign: 'center',
   },
   plain: {
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: Spacing.lg,
     alignItems: 'center',
     justifyContent: 'center',

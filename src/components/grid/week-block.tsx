@@ -25,11 +25,11 @@ const SQUARE_GAP = 6;
 const MAX_SQUARE = 34;
 
 const HIBERNATION_NOTES: Record<PauseReason | 'none', string> = {
-  exams: 'Exam week. The bear slept in its cave and nothing was lost.',
-  sick: 'A week to get better. The bear slept in its cave and nothing was lost.',
-  travel: 'Away for the week. The bear slept in its cave and nothing was lost.',
-  other: 'The bear slept in its cave and nothing was lost.',
-  none: 'The bear slept in its cave and nothing was lost.',
+  exams: 'Exam week. Everything rested and nothing was lost.',
+  sick: 'A week to get better. Everything rested and nothing was lost.',
+  travel: 'Away for the week. Everything rested and nothing was lost.',
+  other: 'Everything rested and nothing was lost.',
+  none: 'Everything rested and nothing was lost.',
 };
 
 type WeekBlockProps = {
@@ -39,7 +39,7 @@ type WeekBlockProps = {
 };
 
 /**
- * One week of every habit, a row each. A week that meets its target is sealed with an amber
+ * One week of every habit, a row each. A week that meets its target is sealed with a
  * stitch: 5 of 7 gets exactly the same seal as 7 of 7. A week that isn't sealed gets no
  * message at all.
  */
@@ -84,7 +84,7 @@ export function WeekBlock({ week, stitchIn }: WeekBlockProps) {
             </ThemedText>
           ) : week.hibernated ? (
             <ThemedText type="subhead" themeColor="textSecondary">
-              Hibernation
+              Paused
             </ThemedText>
           ) : null}
         </View>

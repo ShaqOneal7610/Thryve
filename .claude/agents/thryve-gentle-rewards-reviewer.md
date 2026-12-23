@@ -18,16 +18,16 @@ Check every rule and report pass/fail with evidence:
    progress messages on an unfinished week. An unsealed week ends in silence.
 3. No daily streak that resets. `showedUpDays` and `comebackDays` only grow (check that
    undoing a tick, merging or syncing can never lower them).
-4. No red, no "missed", no "streak lost", no failure graphics, no sad or worried bear. The
-   bear reacts to time of day and the user's own mood only.
-5. Rest days, Repair it, Hibernation and the tiny version are free and always reachable.
+4. No red, no "missed", no "streak lost", no failure graphics, no sad or worried face. The
+   face reacts to time of day and to what was done only.
+5. Rest days, editing a past day, Pause (Hibernation in code) and the tiny version are free and always reachable.
    Tap = done, long-press = tiny, never a split button. Tiny fills the square fully.
-6. Notifications: at most one a day, enforced in code (single scheduler, one pending
-   notification), never in quiet hours (bedtime to wake time), never about loss or mood,
+6. Notifications: at most one a day, enforced in code (single scheduler, one per
+   day), never in quiet hours (bedtime to wake time), never about loss or mood,
    names the cue, offers the tiny version on day 2 of a gap, goes quiet after 3 missed days,
    offers to switch off after 3 steady weeks.
-7. One main action per screen; Home's card slot shows one card at a time, in the order
-   Hibernation > Comeback > Go easy > Slip > Short night > bear greeting.
+7. One main action per screen; Home has no cards, only one short line under the
+   greeting. With one habit left it says what is done, never what is left.
 8. Mood never appears in a notification, widget, share image or anything synced by default
    (flag account sync of check-ins as a known open question).
 9. Banned words in user-facing text: dopamine, rewire, treat, cure, therapy, "reduces

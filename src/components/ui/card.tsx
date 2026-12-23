@@ -3,7 +3,7 @@ import { StyleSheet, View, type ViewProps } from 'react-native';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-/** Rounded surface with a soft shadow. Used for grouped content, not for every element. */
+/** A soft, flat block for one self-contained thing. No shadow, no outline, never around rows. */
 export function Card({ style, ...rest }: ViewProps) {
   const theme = useTheme();
 
@@ -11,7 +11,7 @@ export function Card({ style, ...rest }: ViewProps) {
     <View
       style={[
         styles.card,
-        { backgroundColor: theme.surface, borderColor: theme.cardBorder, boxShadow: theme.shadow },
+        { backgroundColor: theme.surfaceMuted },
         style,
       ]}
       {...rest}
@@ -21,7 +21,6 @@ export function Card({ style, ...rest }: ViewProps) {
 
 const styles = StyleSheet.create({
   card: {
-    borderWidth: 1,
     borderRadius: Radius.lg,
     padding: Spacing.lg,
   },

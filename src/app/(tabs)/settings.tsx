@@ -2,7 +2,6 @@ import { StyleSheet, View } from 'react-native';
 
 import { NotificationPromise } from '@/components/reminders/notification-promise';
 import { AccountSetting } from '@/components/settings/account-setting';
-import { BearColorPicker } from '@/components/settings/bear-color-picker';
 import { HabitSettings } from '@/components/settings/quiz-setting';
 import { ReminderSetting } from '@/components/settings/reminder-setting';
 import { ThemePicker } from '@/components/settings/theme-picker';
@@ -17,7 +16,6 @@ export default function SettingsScreen() {
       <Section title="Look" first>
         <View style={styles.stack}>
           <ThemePicker />
-          <BearColorPicker />
         </View>
       </Section>
 

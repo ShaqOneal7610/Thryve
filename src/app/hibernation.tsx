@@ -2,8 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Bear } from '@/components/bear/bear';
-import { HibernatingBear } from '@/components/bear/hibernating-bear';
+import { Face } from '@/components/face/face';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Layout, Radius, Spacing } from '@/constants/theme';
@@ -39,12 +38,12 @@ export default function HibernationSheet() {
       <ScrollView
         style={{ backgroundColor: theme.background }}
         contentContainerStyle={styles.content}>
-        <View style={styles.bear}>
-          <HibernatingBear size={160} />
+        <View style={styles.face}>
+          <Face size={160} mood="asleep" />
         </View>
         <View style={styles.text}>
           <ThemedText type="title" accessibilityRole="header">
-            The bear is hibernating
+            Everything is paused
           </ThemedText>
           <ThemedText type="body" themeColor="textSecondary">
             Since {formatLongDate(fromDayKey(activePause.start))}
@@ -55,12 +54,11 @@ export default function HibernationSheet() {
             </ThemedText>
           ) : null}
           <ThemedText type="body" themeColor="textSecondary">
-            Your habits, history and seals are all still here. Wake the bear whenever you’re
-            ready.
+            Your habits and history are all still here. Start again whenever you’re ready.
           </ThemedText>
         </View>
         <Button
-          label="Wake the bear"
+          label="Start again"
           onPress={() => {
             endPause();
             router.back();
@@ -74,12 +72,12 @@ export default function HibernationSheet() {
     <ScrollView
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={styles.content}>
-      <View style={styles.bear}>
-        <Bear size={140} mood="sleepy" />
+      <View style={styles.face}>
+        <Face size={140} mood="asleep" />
       </View>
       <View style={styles.text}>
         <ThemedText type="title" accessibilityRole="header">
-          Hibernation
+          Pause everything
         </ThemedText>
         <ThemedText type="body" themeColor="textSecondary">
           Pause everything for exams, illness or a trip. Your weekly target and reminder go
@@ -120,7 +118,7 @@ export default function HibernationSheet() {
       </View>
 
       <Button
-        label="Start hibernating"
+        label="Pause everything"
         onPress={() => {
           const id = startPause();
           if (reason) setPauseReasons({ ...pauseReasons, [id]: reason });
@@ -138,7 +136,7 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xxxl,
     gap: Spacing.xxl,
   },
-  bear: {
+  face: {
     alignItems: 'center',
   },
   text: {

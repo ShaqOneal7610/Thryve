@@ -89,7 +89,7 @@ export default function HabitDetailSheet() {
         <View style={styles.weekHeader}>
           <ThemedText type="headline">This week</ThemedText>
           <ThemedText type="subhead" themeColor="accentText">
-            {row.target > 0 ? `${row.count} ${row.count === 1 ? 'day' : 'days'} this week` : 'Hibernating'}
+            {row.target > 0 ? `${row.count} ${row.count === 1 ? 'day' : 'days'} this week` : 'Paused'}
           </ThemedText>
         </View>
         <View onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}>

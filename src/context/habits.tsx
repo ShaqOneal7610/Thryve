@@ -107,11 +107,11 @@ type HabitsState = {
 
   /** Hibernation. Free, no time limit. */
   pauses: Pause[];
-  /** The pause covering today, while the bear is asleep. */
+  /** The pause covering today, while one is on. */
   activePause: Pause | undefined;
   /** Starts Hibernation today. Returns the pause id (for the private reason). */
   startPause: () => string;
-  /** "Wake the bear": ends Hibernation. Today is no longer paused. */
+  /** "Start again": ends the pause. Today is no longer paused. */
   endPause: () => void;
 
   /** Counts that only ever go up. */

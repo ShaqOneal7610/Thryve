@@ -47,6 +47,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "test": "node --import ./scripts/test-alias.mjs --test \"src/**/*.test.ts\"",
     "test:merge": "node --test src/data/merge.test.ts"
   },
   "private": true

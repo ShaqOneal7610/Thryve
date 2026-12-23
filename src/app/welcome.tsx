@@ -2,7 +2,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SignInOptions } from '@/components/account/sign-in-options';
-import { Bear } from '@/components/bear/bear';
+import { Face } from '@/components/face/face';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Layout, Radius, Spacing } from '@/constants/theme';
@@ -19,7 +19,7 @@ export default function WelcomeScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={[styles.halo, { backgroundColor: theme.accentSoft }]}>
-          <Bear size={96} />
+          <Face size={96} />
         </View>
 
         <View style={styles.header}>

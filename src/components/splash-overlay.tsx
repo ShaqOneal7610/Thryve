@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { Bear } from '@/components/bear/bear';
+import { Face } from '@/components/face/face';
 import { useTheme } from '@/hooks/use-theme';
 
 const DURATION = 700;
@@ -17,7 +17,7 @@ const fadeOut = new Keyframe({
 
 /**
  * Bridges the native splash screen into the app: once the JS tree has laid out, the
- * native splash is hidden and the bear gently fades away.
+ * native splash is hidden and the face gently fades away.
  */
 export function SplashOverlay() {
   const theme = useTheme();
@@ -26,7 +26,7 @@ export function SplashOverlay() {
 
   if (!visible) return null;
 
-  const content = <Bear size={96} breathe={false} />;
+  const content = <Face size={96} />;
   const overlayStyle = [styles.overlay, { backgroundColor: theme.background }];
 
   return animate ? (

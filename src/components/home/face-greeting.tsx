@@ -8,18 +8,18 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
-import { Bear } from '@/components/bear/bear';
+import { Face } from '@/components/face/face';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { usePreferences } from '@/context/preferences';
 import { useTheme } from '@/hooks/use-theme';
 
-type BearGreetingProps = {
+type FaceGreetingProps = {
   done: number;
   total: number;
 };
 
-/** Late evening and night: the bear gets sleepy. It reacts to the time, never to misses. */
+/** Late evening and night: the face gets sleepy. It reacts to the time, never to misses. */
 function isNight(date: Date): boolean {
   const hour = date.getHours();
   return hour >= 22 || hour < 5;
@@ -33,10 +33,10 @@ function messageFor(done: number, total: number, night: boolean): string {
 }
 
 /**
- * The bear with a short, encouraging note about today's progress. When a habit is done
- * the bear gives one small, soft hop (skipped with reduced motion).
+ * The face with a short, encouraging note about today's progress. When a habit is done
+ * the face gives one small, soft hop (skipped with reduced motion).
  */
-export function BearGreeting({ done, total }: BearGreetingProps) {
+export function FaceGreeting({ done, total }: FaceGreetingProps) {
   const theme = useTheme();
   const { bearCommentsOn } = usePreferences();
   const night = isNight(new Date());
@@ -64,7 +64,7 @@ export function BearGreeting({ done, total }: BearGreetingProps) {
     <View style={styles.container}>
       <View style={[styles.halo, { backgroundColor: theme.accentSoft }]}>
         <Animated.View style={hop}>
-          <Bear size={104} mood={night ? 'sleepy' : 'happy'} />
+          <Face size={104} mood={night ? 'asleep' : 'awake'} />
         </Animated.View>
       </View>
       {bearCommentsOn ? (

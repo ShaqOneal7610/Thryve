@@ -2,7 +2,7 @@ import { openBrowserAsync } from 'expo-web-browser';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
-import { Bear } from '@/components/bear/bear';
+import { Face } from '@/components/face/face';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -71,7 +71,7 @@ export function GoEasyCard({ habits, onAccept, onSkip }: GoEasyCardProps) {
   return (
     <Animated.View entering={ENTER} style={styles.wrap}>
       <Card style={[styles.card, styles.centerCard]}>
-        <Bear size={110} pose="blanket" />
+        <Face size={110} smile={0.2} />
         <ThemedText type="title" style={styles.center}>
           Go easy today?
         </ThemedText>

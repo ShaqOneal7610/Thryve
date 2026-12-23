@@ -16,7 +16,7 @@ const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', '
 
 /**
  * This week across all habits: "3 of 5" and seven squares. Rest days fill in with a moon
- * and count as done; Hibernation days show as snow and leave the target. Meeting the
+ * and count as done; paused days show as snow and leave the target. Meeting the
  * target seals the week (5 of 7 exactly like 7 of 7). An open day past the rest days gets
  * a free "Repair it". Wording counts what was done, never what wasn't.
  */
@@ -36,7 +36,7 @@ export function WeekStrip() {
 
   let message: string;
   if (activePause) {
-    message = 'Hibernating. The week rests with the bear.';
+    message = 'Paused. The week is resting.';
   } else if (week.sealed) {
     message = showWeekSeals ? 'Week sealed. Rest days count as done.' : `${week.count} days this week.`;
   } else if (open) {

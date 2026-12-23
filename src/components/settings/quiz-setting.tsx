@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 
-import { HibernationRow, YourRulesRow } from '@/components/settings/rules-links';
+import { PauseRow, YourRulesRow } from '@/components/settings/rules-links';
 import { SettingsRow, SwitchRow } from '@/components/settings/settings-row';
 import { GroupedList } from '@/components/ui/list-row';
 import { useHabits } from '@/context/habits';
@@ -10,7 +10,7 @@ import { emptyAnswers } from '@/data/quiz';
 /**
  * Habits in Settings, one grouped list: retake "Let's get to know you" (it updates the
  * setup and never touches history), the faith study switch for anyone who said "Maybe
- * later" or "Yes", Your rules and Hibernation.
+ * later" or "Yes", Your rules and Pause.
  */
 export function HabitSettings() {
   const { quizAnswers, setQuizAnswers } = usePreferences();
@@ -44,7 +44,7 @@ export function HabitSettings() {
     );
   }
 
-  rows.push(<YourRulesRow key="rules" />, <HibernationRow key="hibernation" />);
+  rows.push(<YourRulesRow key="rules" />, <PauseRow key="pause" />);
 
   return <GroupedList>{rows}</GroupedList>;
 }

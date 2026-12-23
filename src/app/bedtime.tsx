@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
-import { Bear } from '@/components/bear/bear';
+import { Face } from '@/components/face/face';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -51,13 +51,13 @@ export default function BedtimeScreen() {
               )}
             </View>
             <View style={[styles.halo, { backgroundColor: theme.accentSoft }]}>
-              {/* The bear turns sleepy at "Phone down", with a slow crossfade. */}
+              {/* The face falls asleep at "Phone down", with a slow crossfade. */}
               <Animated.View
                 key={sleepy ? 'sleepy' : 'awake'}
                 entering={FadeIn.duration(900)}
                 exiting={FadeOut.duration(900)}
-                style={styles.bear}>
-                <Bear size={72} mood={sleepy ? 'sleepy' : 'happy'} breathe={!sleepy} />
+                style={styles.face}>
+                <Face size={72} mood={sleepy ? 'asleep' : 'awake'} />
               </Animated.View>
             </View>
           </View>
@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
     height: 92,
     borderRadius: Radius.full,
   },
-  bear: {
+  face: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',

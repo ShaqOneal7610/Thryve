@@ -16,18 +16,18 @@ export function YourRulesRow() {
   );
 }
 
-/** The row into Hibernation, saying whether the bear is awake. */
-export function HibernationRow() {
+/** The row into Pause, saying whether anything is paused. */
+export function PauseRow() {
   const { activePause } = useHabits();
 
   return (
     <SettingsRow
       icon={{ ios: 'snowflake', android: 'ac_unit', web: 'ac_unit' }}
-      title="Hibernation"
+      title="Pause everything"
       detail={
         activePause
-          ? `Hibernating since ${formatLongDate(fromDayKey(activePause.start))}`
-          : 'The bear is awake'
+          ? `Paused since ${formatLongDate(fromDayKey(activePause.start))}`
+          : 'For exams, illness or a trip. Free, no time limit'
       }
       accessibilityHint="Pause everything for exams, illness or a trip"
       onPress={() => router.push('/hibernation')}

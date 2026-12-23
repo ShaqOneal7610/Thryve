@@ -8,7 +8,7 @@ import { useTheme } from '@/hooks/use-theme';
  * Every state a day square can be in, across the Home strip, the grid and Habit detail.
  * - done / tiny / repaired: filled (tiny adds a small cream dot, repaired a soft check)
  * - rest: filled calmly with a moon. Rest counts as done.
- * - paused: soft snow (Hibernation)
+ * - paused: soft snow
  * - empty / open: a quiet unfilled square. Never red, never crossed out.
  * - today: an outlined square; upcoming: a faint outline
  */
@@ -29,7 +29,7 @@ export const SQUARE_LABELS: Record<SquareState, string> = {
   tiny: 'done, tiny version',
   repaired: 'repaired, counts',
   rest: 'rest day, counts as done',
-  paused: 'hibernating',
+  paused: 'paused',
   empty: 'nothing logged',
   open: 'open, can still count',
   today: 'today',

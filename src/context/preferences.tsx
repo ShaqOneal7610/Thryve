@@ -6,11 +6,11 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react';
-import { Appearance } from 'react-native';
 
-import { Themes, type BearColorName, type Palette, type ThemeName } from '@/constants/theme';
+import { paletteFor, resolveThemeName, type Palette, type ThemeName } from '@/constants/theme';
 import type { QuizAnswers } from '@/data/quiz';
 import { defaultReminder, type Reminder } from '@/data/reminders';
+import { useIsNight } from '@/hooks/use-clock';
 import { loadJson, saveJson, StorageKeys } from '@/lib/local-store';
 import type { PauseReason } from '@/types/habits';
 import type { DayKey } from '@/utils/date';
@@ -24,11 +24,10 @@ export type HomeCard = 'comeback' | 'goEasy' | 'slip';
 
 /**
  * Everything saved on this phone only. None of this is synced to an account: it includes
- * the switches in Your rules and private details like why the bear is hibernating.
+ * the switches in Your rules and private details like why a pause started.
  */
 type SavedPreferences = {
   themeName: ThemeName;
-  bearColor: BearColorName;
   /** The user's own bedtime in minutes after midnight, or null until they pick one. */
   bedtime: number | null;
   /** When the quiet night ends, in minutes after midnight. No reminder before this. */
@@ -47,7 +46,7 @@ type SavedPreferences = {
 
   // Your rules
   hapticsOn: boolean;
-  /** The bear's short lines on Home. */
+  /** Short lines on Home. (Named for the old mascot; kept so saved settings still load.) */
   bearCommentsOn: boolean;
   showDaysCount: boolean;
   showWeekSeals: boolean;
@@ -68,8 +67,7 @@ type SavedPreferences = {
 };
 
 const DEFAULTS: SavedPreferences = {
-  themeName: Appearance.getColorScheme() === 'dark' ? 'dark' : 'cozy',
-  bearColor: 'honey',
+  themeName: 'ink',
   bedtime: null,
   wakeTime: 7 * 60,
   reminder: defaultReminder,
@@ -109,17 +107,28 @@ type Preferences = SavedPreferences &
 const PreferencesContext = createContext<Preferences | null>(null);
 
 /**
- * Holds the user's theme, bear colour, bedtime, reminder and the switches in Your rules,
+ * Holds the user's theme, bedtime, reminder and the switches in Your rules,
  * saved on the phone only.
  */
 export function PreferencesProvider({ children }: PropsWithChildren) {
   const [saved, setSaved] = useState<SavedPreferences>(DEFAULTS);
   const [hydrated, setHydrated] = useState(false);
+  const night = useIsNight();
 
   useEffect(() => {
     loadJson<Partial<SavedPreferences>>(StorageKeys.preferences).then((stored) => {
       // Older saves are missing newer fields; the defaults fill them in.
-      if (stored) setSaved({ ...DEFAULTS, ...stored });
+      if (stored) {
+        setSaved({
+          ...DEFAULTS,
+          ...stored,
+          // Cozy, dark and warm are gone: anyone who had one starts on Ink.
+          themeName: resolveThemeName(stored.themeName),
+          quizAnswers: stored.quizAnswers
+            ? { ...stored.quizAnswers, theme: resolveThemeName(stored.quizAnswers.theme) }
+            : null,
+        });
+      }
       setHydrated(true);
     });
   }, []);
@@ -149,9 +158,9 @@ export function PreferencesProvider({ children }: PropsWithChildren) {
         })),
       isCardDismissed: (card, day) => saved.dismissedCards[card] === day,
       hydrated,
-      colors: Themes[saved.themeName],
+      colors: paletteFor(saved.themeName, night),
     };
-  }, [saved, hydrated]);
+  }, [saved, hydrated, night]);
 
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
 }

@@ -61,7 +61,7 @@ const EXTRA_INTROS: Record<GridExtra, { icon: IconName; text: string }> = {
   },
   snow: {
     icon: { ios: 'snowflake', android: 'ac_unit', web: 'ac_unit' },
-    text: 'Snow marks Hibernation days. They’re left out of your target.',
+    text: 'Snow marks paused days. They’re left out of your target.',
   },
 };
 
@@ -79,7 +79,7 @@ function openDay(date: Date) {
 
 /**
  * Habit history with a Week / Month / Year switch, opening on Week. Week shows the last
- * four weeks as blocks, one row per habit, with sealed weeks stitched in amber. Month and
+ * four weeks as blocks, one row per habit, with sealed weeks stitched closed. Month and
  * Year show every day and the "Days you showed up" count, which never goes down.
  *
  * For the first two weeks after setup it stays simple: Week view only, just the weeks
@@ -360,7 +360,7 @@ function DayTile({
       accessibilityRole="button"
       accessibilityLabel={
         paused
-          ? `${formatLongDate(date)}: hibernating`
+          ? `${formatLongDate(date)}: paused`
           : shown
             ? `${formatLongDate(date)}: ${MARKS[shown].label}`
             : `${formatLongDate(date)}: ${completedOn(key).length} of ${habits.length} habits`

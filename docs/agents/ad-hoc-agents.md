@@ -96,6 +96,6 @@ the same table format, limited to the 12 Phase 1 features.
 ## Don'ts
 
 - Don't run more than about 6 agents at once; merging gets harder than the review.
-- Don't let two agents use the emulator or start Metro.
+- Don't let two agents start their own web server.
 - Don't ask an ad-hoc agent to "review everything". Give it files and one concern.
 - Don't paste personal details (name, email) into agent briefs that use web tools.

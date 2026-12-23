@@ -2,82 +2,82 @@
 
 # Thryve — UI rules
 
-Thryve is a calm-habits app. Right now we focus on UI only; features use placeholder data.
-Development happens on Windows and is tested on an Android emulator (Expo Go).
+Thryve is a calm-habits app for college students. Right now we focus on UI; features use
+data saved on the phone. Development happens on Windows. Preview in a browser at phone size
+(390 x 844, `npx expo start --web`); Android and iPhone are the real targets.
 
-## Look and feel
+## Look and feel: Ink and Sky
 
-- Clean, Apple-like look: generous white space, large left-aligned titles, rounded cards,
-  soft shadows. Content breathes; never crowd a screen.
-- Use the platform system font (SF on iOS, Roboto on Android). Do not add custom fonts.
-  Use the type scale in `Typography` (`src/constants/theme.ts`); sentence case for all
-  labels, no all-caps eyebrows.
-- Simple line icons only: use `<Icon>` (`src/components/ui/icon.tsx`) with outline SF Symbols
-  on iOS and Material Symbols on Android/web. No filled or multicolor icons except to show a
-  selected or completed state.
-- The bear mascot (`src/components/bear/bear.tsx`) is the one playful element. Keep
-  everything around it quiet.
+The design is `docs/design/thryve-design.md`; the pictures and exact sizes are in
+`docs/design/new-look/`. It
+wins on anything visual. In short:
 
-## No AI look
+- **The smiley is the interface.** It is the Home header, every checkmark and every finished
+  day. Always draw it with `src/components/face/` (`Face`, `SmallFace`, the scenes). It is
+  the only illustration in the app.
+- **The face is never sad, angry or disappointed.** With nothing done it is calm. Its smile
+  grows as habits are finished, it blinks about every 6 seconds, and it sleeps when the day
+  is done at night.
+- Plain backgrounds, large type, lots of space. 24 px side margins, rows 66 px tall and
+  separated by space. No cards around rows, no shadows, no divider lines, no all caps.
+- System font only (SF on iOS, Roboto on Android), through `Typography`: day count 60 bold,
+  Add habit sentence 38 bold, Home title 34 bold, habit name 20 semibold, cue and labels 15.
+- Icons: the drawn ones in `src/components/ui/glyphs.tsx` match the pictures; use `<Icon>`
+  (outline SF Symbols / Material Symbols) for anything else. Never emoji.
+- Everything is drawn in code with plain views and Reanimated. No SVG package, no stock art.
 
-Thryve should never look like a generated template. Hard rules:
+Hard rules:
 
 - **Our own theme tokens only.** Colours from `useTheme()`, type from `Typography`, spacing
-  from `Spacing`, radii from `Radius`. No new hex values in components or screens.
-- **No purple or indigo gradients**, and no gradients as decoration at all.
-- **No emoji as icons.** `<Icon>` line icons only (see Look and feel).
-- **No stacks of identical cards.** Group with white space, section titles and grouped
-  lists. A card is one self-contained thing, not the default wrapper for every block.
-- **One clear focus per screen.** One thing the eye lands on first; everything else is
-  quieter. This goes with "one main action per screen".
-- **Real spacing rhythm.** Use the 4/8 `Spacing` scale. Space between sections is larger
-  than space inside them, so related things sit together.
-- **System font only.** No custom fonts.
-- **The bear is the only illustration style.** No stock illustrations, no other
-  mascots, no decorative shapes or blobs.
+  from `Spacing`, radii from `Radius`. No hex values in components or screens.
+- The only gradient is the sky behind the sun or moon (`SkyFill`).
+- No bears, sprouts, emerald, amber, stacked cards, glass, streak flames, percentages,
+  walls of stats, or a mood picker on Home.
+- One clear focus per screen, and one main action.
 
-The mobile-taste skills (Draftbit) are used to review and redesign screens. Where their
-defaults clash with this file, this file wins and nothing new gets installed:
-
-- Styling stays `StyleSheet` + our tokens. No NativeWind, React Native Reusables,
-  Tailwind config or other component kits.
-- Navigation stays as in "Screens": Home, Meditate, Bedtime and Settings tabs. Their
-  "no Settings tab" rule doesn't apply here.
-- Their motion and haptics advice applies only within "Motion" and the gentle-rewards
-  rules below.
+Skills clash with this file sometimes. This file wins: `StyleSheet` + our tokens, no
+NativeWind or component kits, two tabs including Settings, and nothing new gets installed.
 
 ## Themes
 
-- Three themes: **cozy** (light), **dark** and **warm**. All palettes live in
-  `src/constants/theme.ts`.
-- Never hard-code colors in components or screens. Read them with `useTheme()`; add a new
-  token to every palette if something is missing. The only exceptions are bear fur colors,
-  which live in `BearColors` in the same theme file.
-- Check every screen in all three themes before calling it done.
+- Three themes: **Ink** (default), **Ink Dark** and **Sky**, all in `src/constants/theme.ts`.
+  Sky turns dark from 8 pm to 5 am (`SkyNight`); `useTheme()` hands out the right palette.
+- Older saved themes (cozy, dark, warm) move to Ink through `resolveThemeName`.
+- If a colour is missing, add a token to every palette, `SkyNight` included.
+- Check every screen in all three themes, and Sky at night, before calling it done.
 
 ## Motion
 
-- Calm motion only: gentle fades and soft springs (reanimated `withTiming` / `withSpring`).
-- No flashing, blinking, shaking, bouncing loops or fast pulses.
-- Respect reduced motion (`useReducedMotion()` from reanimated): skip ambient animation
-  when it's on.
+- Calm motion only: gentle fades and soft springs with Reanimated, on the UI thread. Taps
+  respond instantly. No flashing, blinking lights, shaking or endless bouncing.
+- The moments that matter: the tick face pops and the big smile widens (in Sky the sun
+  climbs), the week-complete celebration (once, then calm), the grid filling as a wave, a
+  Home row opening into its habit page, the Add habit sentence building, first launch.
+- Skia isn't set up for the web preview, so don't use it for anything new.
+- Respect reduced motion (`useReducedMotion()`): every animation has a simple version.
 
 ## Screens
 
-- One main action per screen, shown as the single primary button (or the obvious list
-  interaction). Everything else is secondary text or quiet controls.
-- Screens: Home (card slot, this week, today's habits, check-ins, habit grid), Meditate
-  (timer), Bedtime (wind-down), Settings (theme, bear colour, reminder, Your rules,
-  Hibernation). Sheets: Add habit (If-Then Builder), Habit detail, Day, Check-in, Quiz.
-- Home has exactly **one card slot**. It shows the first that applies: Comeback Hug, Go easy
-  today, Slip line, otherwise the bear's greeting (or the sleeping bear in Hibernation).
-- The mock-ups' four tabs (Today, Calm, Grid, Settings) are layout guides only: the app keeps
-  Home, Meditate, Bedtime and Settings, and the grid lives on Home.
+- Two tabs: **Home** and **Settings**, plus a round Add button in the bottom bar.
+- Home: the face header, a greeting, one short line, and habits grouped by time of day. The
+  header shrinks on scroll. Tap a circle = done, long-press = tiny, tap a row = habit page.
+- Home's one short line is where everything else goes (comeback, pause, go easy). There are
+  no cards on Home. With one habit left it says what is done ("Three done today").
+- Habit page: that habit's own day count, then its days (a month of faces in Ink, a grid of
+  weeks in Sky), then the if-then sentence and Edit. Tapping a past day edits it; that
+  replaced "Repair it".
+- Add habit: one big if-then sentence. The same screen edits a habit. Archiving a habit
+  keeps its history.
+- First launch: 3 short slides, then one habit. No sign-in and no quiz.
+- Hidden for version 1, code and saved data kept: Meditate, Bedtime, mood check-ins, the
+  quiz and first-launch sign-in. Breathing opens from the breathing habit. Account options
+  show in Settings only for someone already signed in.
+- "Hibernation" is called **Pause** in the app. The code and saved data keep the old name.
 
 ## Gentle rewards
 
-Based on the dopamine and habit research in `docs/gentle-rewards/` (plan, Phase 1 prompt,
-mock-ups). The logic lives in `src/data/gentle.ts`; read it before touching rewards,
+Based on the dopamine and habit research in `docs/gentle-rewards/` (plan and Phase 1 prompt).
+The logic lives in `src/data/gentle.ts`; read it before touching rewards,
 streaks, reminders or check-ins. These rules are hard rules:
 
 1. A reward always arrives once it's earned and can never be lost. No random rewards,
@@ -86,14 +86,15 @@ streaks, reminders or check-ins. These rules are hard rules:
    week ends in silence.
 3. No daily streak that resets to zero anywhere in the app. Use the weekly target and the
    "Days you showed up" count, which never goes down.
-4. No red, no "streak lost", no failure graphics, no sad or worried bear. The bear reacts
-   to time of day and the user's own mood, never to what the user didn't do.
-5. Rest days, Repair it, Hibernation and the tiny version are free forever and never
+4. No red, no "streak lost", no failure graphics, no sad or worried face. The face reacts
+   to time of day and to what was done, never to what wasn't.
+5. Rest days, editing a past day, Pause and the tiny version are free forever and never
    behind a paywall.
 6. At most one notification per day, never between bedtime and wake time, never about
    loss, never about mood. Enforced in code by the single scheduler in
    `src/lib/reminder-scheduler.ts`, not just in copy.
-7. One main action per screen. Home shows at most **one card** at a time in its card slot.
+7. One main action per screen. Home shows one short line under the greeting, never a stack of
+   messages.
 8. Mood stays on the device. It never appears in a notification, widget or share image.
 9. Never use the words "dopamine", "rewire", "treat", "cure", "therapy" or "reduces
    anxiety" in any text the user sees. Thryve is calm habits for everyday stress, not a
@@ -104,42 +105,28 @@ streaks, reminders or check-ins. These rules are hard rules:
 
 How the rules map to the model (`src/types/habits.ts`):
 
-- A rest day counts as done and looks filled, with a moon. Up to 2 open past days a week
+- A rest day counts as done and has its own soft fill. Up to 2 open past days a week
   become rest days by themselves, so 5 days shown up seals the week exactly like 7.
-- A tiny day counts exactly like done: same fill, plus a small cream dot. Tap = done,
+- A tiny day counts exactly like done: same face, plus a small dot. Tap = done,
   long-press = tiny. On a "Go easy" day every tick is tiny.
-- Paused (Hibernation) days are left out of the weekly target and shown as snow.
+- Paused days are left out of the weekly target and shown as snow.
 - `showedUpDays` and `comebackDays` only ever grow; undoing a tick never lowers them.
 - A comeback is the first tick after a quiet day (not paused, not repaired). Never say how
   many days were quiet.
 - The support card (988) appears only when 10 of the last 14 check-in days were mood 0 or
   1, and stays away 14 days after "Not now". Never from a single day.
-- Seed history for screenshots: `src/data/seed.ts` (loads by itself on a dev first launch;
-  Settings > Your rules > Developer can reload it or start fresh).
+- Seed history for screenshots: `src/data/seed.ts` (Settings > Your rules > Developer
+  loads it or starts fresh).
 
-### Mock-ups
-
-Match the layout of these, but always use the app's own tokens, type scale and bear, never
-the mock-up colours or font:
-
-| Screen | Mock-up |
-| --- | --- |
-| Home with the Comeback Hug | ![Home](docs/mockups/01-home-comeback.png) |
-| Add habit as one if-then sentence | ![Add habit](docs/mockups/02-add-habit-if-then.png) |
-| Grid: sealed week, rest days, Hibernation | ![Grid](docs/mockups/03-grid-week-seal-rest-hibernation.png) |
-| Check-in with Rough Day Mode | ![Check-in](docs/mockups/04-checkin-rough-day.png) |
-| Bedtime tuck-in (Phase 2) | ![Bedtime](docs/mockups/05-bedtime-tuck-in.png) |
-| Widgets (Phase 2) | ![Widgets](docs/mockups/06-widgets.png) |
-
-Not in Phase 1: widgets, Health Connect, Day Tuck-In, Bear's Notebook, Rooted Stages,
+Not in version 1: widgets, Health Connect, Day Tuck-In, Bear's Notebook, Rooted Stages,
 "Did that help?", Sunday Letter, Good-Day Jar, Cozy Plus, Month Quilt, storybook pages,
 anything social, identity lines, leaderboards.
 
 ## Checking UI work
 
-- After changing a screen, screenshot it on the emulator and compare it with these rules.
-  Without mobile-mcp, use `adb exec-out screencap -p > shot.png` (adb lives in
-  `%LOCALAPPDATA%\Android\Sdk\platform-tools`).
+- After changing a screen, screenshot it in the browser at 390 x 844 in every theme and put it
+  next to its picture in `docs/design/new-look/`.
+- Reminders, vibration, TalkBack and real performance can only be checked on a phone.
 - Run `npx tsc --noEmit` and `npx expo lint` before calling a task done.
 - Ask before installing any new dependency.
 

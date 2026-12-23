@@ -23,7 +23,7 @@ const icons = {
   moon: { ios: 'moon', android: 'bedtime', web: 'bedtime' },
   sun: { ios: 'sunrise', android: 'wb_twilight', web: 'wb_twilight' },
   haptics: { ios: 'hand.tap', android: 'touch_app', web: 'touch_app' },
-  bear: { ios: 'bubble.left', android: 'chat_bubble_outline', web: 'chat_bubble_outline' },
+  lines: { ios: 'bubble.left', android: 'chat_bubble_outline', web: 'chat_bubble_outline' },
   count: { ios: 'number', android: 'tag', web: 'tag' },
   seal: { ios: 'checkmark.seal', android: 'verified', web: 'verified' },
   snow: { ios: 'snowflake', android: 'ac_unit', web: 'ac_unit' },
@@ -34,7 +34,7 @@ const icons = {
 } as const;
 
 /**
- * Your rules: every switch in one place, plus Hibernation and the user's own data.
+ * Your rules: every switch in one place, plus Pause and the user's own data.
  * Thryve works the same whichever way each switch is set.
  */
 export default function YourRulesSheet() {
@@ -170,10 +170,10 @@ export default function YourRulesSheet() {
               onValueChange={prefs.setHapticsOn}
             />,
             <SwitchRow
-              key="bear"
-              icon={icons.bear}
-              title="The bear’s comments"
-              detail="Short lines from the bear on Home"
+              key="lines"
+              icon={icons.lines}
+              title="Short lines on Home"
+              detail="Like “Two down, two to go”"
               value={prefs.bearCommentsOn}
               onValueChange={prefs.setBearCommentsOn}
             />,
@@ -204,17 +204,17 @@ export default function YourRulesSheet() {
         </GroupedList>
       </Group>
 
-      <Group title="Hibernation">
+      <Group title="Pause everything">
         <GroupedList>
           {[
             <SettingsRow
-              key="hibernation"
+              key="pause"
               icon={icons.snow}
-              title="Hibernation"
+              title="Pause everything"
               detail={
                 activePause
-                  ? `Hibernating since ${formatLongDate(fromDayKey(activePause.start))}`
-                  : 'Pause everything, free and with no time limit'
+                  ? `Paused since ${formatLongDate(fromDayKey(activePause.start))}`
+                  : 'For exams, illness or a trip. Free, no time limit'
               }
               onPress={() => router.push('/hibernation')}
             />,

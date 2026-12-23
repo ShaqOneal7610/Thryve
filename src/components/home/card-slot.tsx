@@ -8,9 +8,8 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
-import { Bear } from '@/components/bear/bear';
-import { HibernatingBear } from '@/components/bear/hibernating-bear';
-import { BearGreeting } from '@/components/home/bear-greeting';
+import { Face } from '@/components/face/face';
+import { FaceGreeting } from '@/components/home/face-greeting';
 import { ShortNightCard } from '@/components/home/short-night-card';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
@@ -41,7 +40,7 @@ const SLIP_LINES = [
 /**
  * Home's one card slot. Shows the first card that applies, one at a time:
  * Hibernation > Comeback Hug > Go easy today > Slip line > Short night (for a sleep goal) >
- * the bear's greeting.
+ * the face's greeting.
  * Every card except Hibernation closes with one tap, until tomorrow.
  */
 export function CardSlot() {
@@ -56,16 +55,16 @@ export function CardSlot() {
   if (activePause) {
     const reason = pauseReasons[activePause.id];
     return (
-      <SlotCard label="Hibernation">
-        <HibernatingBear size={150} />
+      <SlotCard label="Pause">
+        <Face size={150} mood="asleep" />
         <ThemedText type="title" accessibilityRole="header" style={styles.center}>
-          The bear is hibernating
+          Everything is paused
         </ThemedText>
         <ThemedText type="subhead" themeColor="textSecondary" style={styles.center}>
           {reason === 'exams' ? 'Exam time. ' : ''}Since {formatLongDate(fromDayKey(activePause.start))}.
           Your week and your reminder are resting too, and nothing is lost.
         </ThemedText>
-        <Button label="Wake the bear" variant="plain" onPress={endPause} />
+        <Button label="Start again" variant="plain" onPress={endPause} />
       </SlotCard>
     );
   }
@@ -74,7 +73,7 @@ export function CardSlot() {
     const line = COMEBACK_LINES[stats.comebacks % COMEBACK_LINES.length](stats.comebacks);
     return (
       <SlotCard label="Comeback" onClose={() => dismissCard('comeback', today)}>
-        <HugBear />
+        <HugFace />
         <ThemedText type="title" accessibilityRole="header" style={styles.center}>
           Coming back is the habit.
         </ThemedText>
@@ -89,7 +88,7 @@ export function CardSlot() {
     const on = isGoEasy(today);
     return (
       <SlotCard label="Go easy" onClose={() => dismissCard('goEasy', today)}>
-        <Bear size={96} pose="blanket" />
+        <Face size={96} smile={0.2} />
         <ThemedText type="title" accessibilityRole="header" style={styles.center}>
           {on ? 'Going easy today' : 'Go easy today?'}
         </ThemedText>
@@ -127,7 +126,7 @@ export function CardSlot() {
   const wantsSleep = !quizAnswers?.goals.length || quizAnswers.goals.includes('sleep');
   if (wantsSleep && isMorningAfterShortNight(new Date())) return <ShortNightCard />;
 
-  return <BearGreeting done={doneToday} total={habits.length} />;
+  return <FaceGreeting done={doneToday} total={habits.length} />;
 }
 
 type SlotCardProps = {
@@ -166,8 +165,8 @@ function SlotCard({ label, children, onClose, quiet }: SlotCardProps) {
   );
 }
 
-/** The bear with open arms and a warm glow, scaling in softly once (placeholder hug clip). */
-function HugBear() {
+/** The face with its widest smile and a warm glow, scaling in softly once (placeholder hug clip). */
+function HugFace() {
   const theme = useTheme();
   const reduceMotion = useReducedMotion();
   const grow = useSharedValue(reduceMotion ? 1 : 0.85);
@@ -181,7 +180,7 @@ function HugBear() {
   return (
     <View style={[styles.glow, { backgroundColor: theme.accentSoft, boxShadow: `0px 0px 36px ${theme.glow}` }]}>
       <Animated.View style={style}>
-        <Bear size={96} pose="hug" />
+        <Face size={96} smile={1} />
       </Animated.View>
     </View>
   );

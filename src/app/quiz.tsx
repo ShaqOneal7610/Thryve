@@ -71,7 +71,7 @@ function useScreenReader(): boolean {
 }
 
 /** Simple names for the three looks in the quiz. Settings uses the longer ones. */
-const LOOK_LABELS: Record<ThemeName, string> = { cozy: 'Light', dark: 'Dark', warm: 'Warm' };
+const LOOK_LABELS: Record<ThemeName, string> = { ink: 'Ink', inkDark: 'Ink dark', sky: 'Sky' };
 
 /**
  * "Let's get to know you": seven quick questions, one per screen, then "Here's your Thryve"

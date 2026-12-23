@@ -60,8 +60,10 @@ export type MoodScore = 0 | 1 | 2 | 3 | 4;
 export type CheckIn = {
   id: string;
   day: DayKey;
-  /** Minutes after midnight. */
+  /** Minutes after midnight. Only a placeholder when `timeUnknown` is set. */
   minutes: number;
+  /** Added later for a past day, so no real time is known. Never show `minutes` then. */
+  timeUnknown?: boolean;
   mood: Mood;
   /** Optional feeling words. */
   words: string[];
@@ -71,7 +73,7 @@ export type CheckIn = {
 export type Pause = {
   id: string;
   start: DayKey;
-  /** Last paused day. Open while the bear is still asleep. */
+  /** Last paused day. Open while the pause is still on. */
   end?: DayKey;
 };
 
@@ -86,9 +88,15 @@ export type WindDownStep = {
   title: string;
   detail: string;
   icon: IconName;
-  /** The bear turns sleepy from this step on. */
+  /** The face falls asleep from this step on. */
   sleepy?: boolean;
 };
+
+/** A stretch of days a habit was on the list. No `to` means it still is. */
+export type ActiveSpan = { from: DayKey; to?: DayKey };
+
+/** The weekly target a habit had from a day on, so old weeks keep the target they had. */
+export type TargetChange = { from: DayKey; weeklyTarget: number; restDaysPerWeek: number };
 
 /** Everything about someone's habits that is saved on the phone and, if they choose, synced. */
 export type HabitsSnapshot = {
@@ -110,6 +118,13 @@ export type HabitsSnapshot = {
   comebackDays?: DayKey[];
   /** The day each habit was first started, for "celebrate early, then go quiet". */
   startedOn?: Record<string, DayKey>;
+  /**
+   * When each habit was on the list. Old grid days count only the habits of that day, so
+   * adding or archiving one never changes the past. Missing for saves from before this.
+   */
+  activeSpans?: Record<string, ActiveSpan[]>;
+  /** Weekly target changes per habit, oldest first. Missing until a target is changed. */
+  targetHistory?: Record<string, TargetChange[]>;
   /**
    * When each habit was switched on or off, or a custom habit field was edited (ms), so a
    * sync keeps the newest change per field. Keys come from `stampKey` in data/merge.ts.

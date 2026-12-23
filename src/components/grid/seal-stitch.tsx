@@ -19,7 +19,7 @@ type SealStitchProps = {
 };
 
 /**
- * The amber stitch line that closes a sealed week. Plays once, gently, the first time a
+ * The stitch line that closes a sealed week. Plays once, gently, the first time a
  * week is sealed; it never loops. Reduced motion shows it finished straight away.
  */
 export function SealStitch({ animate }: SealStitchProps) {
