@@ -13,7 +13,7 @@ import { AuthProvider, useAuth } from '@/context/auth';
 import { HabitsProvider, useHabits } from '@/context/habits';
 import { PreferencesProvider, usePreferences } from '@/context/preferences';
 import { useTheme } from '@/hooks/use-theme';
-import { loadSaved, startFresh, StorageKeys, useFailedKeys } from '@/lib/local-store';
+import { loadSaved, StorageKeys, useFailedKeys } from '@/lib/local-store';
 
 SplashScreen.preventAutoHideAsync();
 // Expected on first launch: until there's a first habit, there is no Home to go back to.
@@ -62,8 +62,11 @@ function ThemedRoot({ reloadAccount }: { reloadAccount: () => void }) {
 
   // Saved data that didn't open: show that instead of the app, so nothing replaces it.
   const failedKeys = useFailedKeys();
-  const failed = Object.values(StorageKeys).filter((key) => failedKeys.has(key));
-  const accountFailed = failed.includes(StorageKeys.account);
+  // A sign-in that didn't open isn't one of them: the app runs as a guest and keeps it.
+  const failed = Object.values(StorageKeys).filter(
+    (key) => key !== StorageKeys.account && failedKeys.has(key)
+  );
+  const accountFailed = failedKeys.has(StorageKeys.account);
   const [reopening, setReopening] = useState(false);
   const problem = failed.length > 0 || prefs.loadFailed || habits.loadFailed || reopening;
   const ready = prefs.hydrated && habits.hydrated && authReady && !problem;
@@ -91,8 +94,7 @@ function ThemedRoot({ reloadAccount }: { reloadAccount: () => void }) {
     ) {
       return false;
     }
-    // Without its saved account the app is already in the signed-out, not-syncing state.
-    return accountFailed ? startFresh(StorageKeys.account) : true;
+    return true;
   };
 
   return (

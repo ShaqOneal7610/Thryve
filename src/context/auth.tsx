@@ -15,7 +15,8 @@ import {
 import { useHabits } from '@/context/habits';
 import { withoutMoods } from '@/data/merge';
 import { buildEmpty } from '@/data/seed';
-import { loadJson, saveJson, StorageKeys } from '@/lib/local-store';
+import { loadSaved, saveJson, StorageKeys } from '@/lib/local-store';
+import { openAccount } from '@/lib/open-account';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import {
   deleteRemoteMoods,
@@ -88,13 +89,21 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [moodBackupOn, setMoodBackupOn] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
+  // Opened as a guest because the saved sign-in couldn't be read. Not saved over the real
+  // one, unless the person then signs in or changes something.
+  const untouchedGuest = useRef(false);
+
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      loadJson<SavedAccount>(StorageKeys.account),
-      supabase ? supabase.auth.getSession().then(({ data }) => data.session) : null,
-    ]).then(([saved, current]) => {
+    openAccount(
+      () => loadSaved<SavedAccount>(StorageKeys.account),
+      async () => (supabase ? (await supabase.auth.getSession()).data.session : null)
+    ).then(({ saved, session: current, asGuest }) => {
       if (cancelled) return;
+      if (asGuest) {
+        untouchedGuest.current = true;
+        setChoice('guest');
+      }
       if (saved) {
         setChoice(saved.choice);
         setSyncOn(saved.syncOn);
@@ -113,9 +122,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   useEffect(() => {
-    if (hydrated) {
-      saveJson(StorageKeys.account, { choice, syncOn, moodBackupOn } satisfies SavedAccount);
-    }
+    if (!hydrated) return;
+    if (untouchedGuest.current && choice === 'guest' && !syncOn && !moodBackupOn) return;
+    untouchedGuest.current = false;
+    saveJson(StorageKeys.account, { choice, syncOn, moodBackupOn } satisfies SavedAccount);
   }, [hydrated, choice, syncOn, moodBackupOn]);
 
   // Every write to the account goes through this queue, one at a time, so a push that's
