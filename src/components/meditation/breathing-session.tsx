@@ -57,12 +57,12 @@ export function BreathingSession() {
         disabled={running}
       />
 
-      <ThemedText type="subhead" themeColor="textSecondary">
+      <ThemedText type="body" themeColor="textSecondary">
         Two breaths in through the nose, the second one short, then a long, slow breath out.
       </ThemedText>
 
       <View style={styles.circleWrap}>
-        <BreathingCircle running={running} />
+        <BreathingCircle running={running} done={status === 'done'} />
       </View>
 
       <View style={styles.status} accessibilityLiveRegion="polite">
@@ -101,11 +101,14 @@ export function BreathingSession() {
 
 const styles = StyleSheet.create({
   wrap: {
+    flex: 1,
     gap: Spacing.lg,
   },
   circleWrap: {
+    flex: 1,
     alignItems: 'center',
-    marginTop: Spacing.lg,
+    justifyContent: 'center',
+    marginVertical: Spacing.lg,
   },
   status: {
     minHeight: 64,

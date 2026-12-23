@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { GroupNote, SettingsRow, SwitchRow } from '@/components/settings/settings-row';
+import { NOTIFICATION_PROMISE } from '@/components/reminders/notification-promise';
 import { useReminderPermission, useReminderPlan } from '@/components/reminders/use-reminder-plan';
+import { GroupNote } from '@/components/settings/settings-group';
 import { Button } from '@/components/ui/button';
-import { GroupedList } from '@/components/ui/list-row';
+import { PlainRow, PlainSwitchRow } from '@/components/ui/plain-row';
 import { Spacing } from '@/constants/theme';
 import { usePreferences } from '@/context/preferences';
 import { describeReminder } from '@/data/reminders';
@@ -30,27 +31,20 @@ export function ReminderSetting() {
 
   return (
     <View style={styles.wrap}>
-      <GroupedList>
-        {[
-          <SwitchRow
-            key="switch"
-            icon={{ ios: 'bell', android: 'notifications', web: 'notifications' }}
-            title="Daily reminder"
-            detail={status}
-            value={reminderOn}
-            onValueChange={setReminderOn}
-          />,
-          <SettingsRow
-            key="when"
-            icon={{ ios: 'clock', android: 'schedule', web: 'schedule' }}
-            title="When"
-            titleColor={reminderOn ? 'text' : 'textSecondary'}
-            detail={describeReminder(reminder)}
-            accessibilityHint="Change when your one reminder comes"
-            onPress={() => router.push('/reminder')}
-          />,
-        ]}
-      </GroupedList>
+      <View>
+        <PlainSwitchRow
+          title="Daily reminder"
+          detail={status}
+          value={reminderOn}
+          onValueChange={setReminderOn}
+        />
+        <PlainRow
+          title="When"
+          detail={describeReminder(reminder)}
+          hint="Change when your one reminder comes"
+          onPress={() => router.push('/reminder')}
+        />
+      </View>
       {reminderOn && quiet ? (
         <GroupNote>
           This time falls in your quiet hours, so it won’t be sent. Pick an earlier moment.
@@ -59,11 +53,10 @@ export function ReminderSetting() {
       {reminderOn && native && granted === false ? (
         <View style={styles.permission}>
           <GroupNote>Notifications are off for Thryve, so the reminder can’t arrive yet.</GroupNote>
-          <View style={styles.allow}>
-            <Button label="Allow notifications" variant="plain" onPress={request} />
-          </View>
+          <Button label="Allow notifications" variant="soft" onPress={request} />
         </View>
       ) : null}
+      <GroupNote>{NOTIFICATION_PROMISE}</GroupNote>
     </View>
   );
 }
@@ -73,9 +66,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   permission: {
-    gap: Spacing.xs,
-  },
-  allow: {
     alignItems: 'flex-start',
+    gap: Spacing.md,
   },
 });

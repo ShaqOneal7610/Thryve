@@ -36,7 +36,7 @@ import {
 } from '@/data/history';
 import { mergeSnapshots, stampKey } from '@/data/merge';
 import { fillHabits } from '@/data/saved-habits';
-import { buildEmpty, buildSeed, SEED_ON_FIRST_LAUNCH, type Seed } from '@/data/seed';
+import { buildEmpty, type Seed } from '@/data/seed';
 import { failedKeys, loadSaved, saveJson, startFresh, StorageKeys } from '@/lib/local-store';
 import { fillDefaults } from '@/lib/safe-store';
 import type {
@@ -92,6 +92,12 @@ type HabitsState = {
    * they had. A library habit gets its own copy under the same id, so its days stay with it.
    */
   updateHabit: (habitId: string, changes: HabitChanges) => void;
+
+  /** Today's key. Moves on by itself at midnight. */
+  today: DayKey;
+
+  /** Habits taken off the list that still have days, or that the user made. */
+  archived: Habit[];
 
   /** Every logged habit by day: done in full or done tiny. */
   log: HabitLog;
@@ -252,10 +258,10 @@ const removeFrom = (log: HabitLog, day: DayKey, id: string): HabitLog => {
 
 /**
  * Habit tracking state, shared by Home, the grid, the day sheet and Habit detail. Saved on
- * the phone. In development the first launch starts from the seed history.
+ * the phone. A first launch starts empty.
  */
 export function HabitsProvider({ children }: PropsWithChildren) {
-  const [initial] = useState<Seed>(() => (SEED_ON_FIRST_LAUNCH ? buildSeed() : buildEmpty()));
+  const [initial] = useState<Seed>(buildEmpty);
   const [data, setData] = useState<Required<HabitsSnapshot>>(() =>
     withDefaults(initial.snapshot, initial.activity)
   );
@@ -456,7 +462,13 @@ export function HabitsProvider({ children }: PropsWithChildren) {
         return merge(dataRef.current);
       },
       habits,
+      today,
       library,
+      archived: library.filter(
+        (habit) =>
+          !data.activeIds.includes(habit.id) &&
+          (daysForHabit(log, habit.id).count > 0 || !habitLibrary.includes(habit))
+      ),
       isActive: (habitId) => data.activeIds.includes(habitId),
       setHabitActive: (habitId, active) =>
         setData((current) => {
@@ -560,7 +572,8 @@ export function HabitsProvider({ children }: PropsWithChildren) {
         return logTick(day, habitId, 'tiny');
       },
       markDone: (day, habitId) => {
-        if (autoDoneOn(day)[habitId] || completedOn(day).includes(habitId)) return;
+        // A tiny day becomes a full one in the same step.
+        if (completedOn(day).includes(habitId) && !tinyOn(day).includes(habitId)) return;
         logTick(day, habitId, 'done');
       },
       winsBetween: (from, to) =>

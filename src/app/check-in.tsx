@@ -96,10 +96,7 @@ export default function CheckInSheet() {
             onAccept={() => {
               router.back();
               if (followUp.suggestion.id === 'breathing') {
-                router.navigate({
-                  pathname: '/meditate',
-                  params: { mode: 'breathing', request: String(Date.now()) },
-                });
+                router.navigate('/breathing');
               }
             }}
           />

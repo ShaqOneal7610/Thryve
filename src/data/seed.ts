@@ -6,8 +6,7 @@
  * enough to bring up the support card). Yesterday stays quiet and today has one tick, so
  * Home opens on a Comeback Hug.
  *
- * Load it from Settings > Your rules > Developer, or it loads by itself on a first launch
- * in development (see `SEED_ON_FIRST_LAUNCH`).
+ * Load it from Settings > Your rules > Developer.
  */
 
 import { buildPlaceholderActivity, movementActivity } from '@/data/activity';
@@ -16,8 +15,6 @@ import { isComebackDay, showedUpOn, type Ledger } from '@/data/gentle';
 import type { ActivityLog, CheckIn, HabitLog, HabitsSnapshot, Mood, Pause } from '@/types/habits';
 import { addDays, startOfDay, startOfWeek, toDayKey, type DayKey } from '@/utils/date';
 
-/** Dev builds start from the seed so every screen has something to show. */
-export const SEED_ON_FIRST_LAUNCH = __DEV__;
 
 const [BREATHING, WALK, PHONE] = defaultHabitIds;
 
@@ -147,13 +144,12 @@ export function buildSeed(now = new Date()): Seed {
   };
 }
 
-/** A clean start: no history, the default habits, today's placeholder steps only. */
-export function buildEmpty(now = new Date()): Seed {
-  const todayKey = toDayKey(startOfDay(now));
+/** A clean start: no habits and no history. The first habit comes from Add habit. */
+export function buildEmpty(): Seed {
   return {
     activity: {},
     snapshot: {
-      activeIds: [...defaultHabitIds],
+      activeIds: [],
       customHabits: [],
       manualLog: {},
       tinyLog: {},
@@ -163,7 +159,7 @@ export function buildEmpty(now = new Date()): Seed {
       pauses: [],
       showedUpDays: [],
       comebackDays: [],
-      startedOn: Object.fromEntries(defaultHabitIds.map((id) => [id, todayKey])),
+      startedOn: {},
     },
   };
 }

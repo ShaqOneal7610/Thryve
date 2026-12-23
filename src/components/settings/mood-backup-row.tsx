@@ -1,6 +1,6 @@
 import { Alert } from 'react-native';
 
-import { SwitchRow } from '@/components/settings/settings-row';
+import { PlainSwitchRow } from '@/components/ui/plain-row';
 import { useAuth } from '@/context/auth';
 
 /** What "Back up my moods" uploads, said plainly. */
@@ -37,8 +37,7 @@ export function MoodBackupRow() {
   };
 
   return (
-    <SwitchRow
-      icon={{ ios: 'face.smiling', android: 'mood', web: 'mood' }}
+    <PlainSwitchRow
       title="Back up my moods"
       detail={moodBackupDetail}
       value={moodBackupOn}

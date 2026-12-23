@@ -1,48 +1,28 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Alert, Share } from 'react-native';
 
-import { NotificationPromise } from '@/components/reminders/notification-promise';
-import { MoodBackupRow } from '@/components/settings/mood-backup-row';
-import { GroupNote, SettingsRow, SwitchRow } from '@/components/settings/settings-row';
-import { ThemedText } from '@/components/themed-text';
+import { GroupNote, SettingsGroup } from '@/components/settings/settings-group';
 import { Button } from '@/components/ui/button';
-import { GroupedList } from '@/components/ui/list-row';
+import { PlainRow, PlainSwitchRow } from '@/components/ui/plain-row';
+import { SheetContent } from '@/components/ui/sheet-content';
 import { TimePickerSheet } from '@/components/ui/time-picker-sheet';
-import { Layout, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { useHabits } from '@/context/habits';
 import { usePreferences } from '@/context/preferences';
 import { buildEmpty, buildSeed } from '@/data/seed';
-import { useTheme } from '@/hooks/use-theme';
-import { formatClockTime, formatLongDate, fromDayKey } from '@/utils/date';
-
-const icons = {
-  bell: { ios: 'bell', android: 'notifications', web: 'notifications' },
-  habit: { ios: 'bell.badge', android: 'notification_add', web: 'notification_add' },
-  moon: { ios: 'moon', android: 'bedtime', web: 'bedtime' },
-  sun: { ios: 'sunrise', android: 'wb_twilight', web: 'wb_twilight' },
-  haptics: { ios: 'hand.tap', android: 'touch_app', web: 'touch_app' },
-  lines: { ios: 'bubble.left', android: 'chat_bubble_outline', web: 'chat_bubble_outline' },
-  count: { ios: 'number', android: 'tag', web: 'tag' },
-  seal: { ios: 'checkmark.seal', android: 'verified', web: 'verified' },
-  snow: { ios: 'snowflake', android: 'ac_unit', web: 'ac_unit' },
-  export: { ios: 'square.and.arrow.up', android: 'ios_share', web: 'ios_share' },
-  delete: { ios: 'trash', android: 'delete', web: 'delete' },
-  sample: { ios: 'tray.and.arrow.down', android: 'download', web: 'download' },
-  fresh: { ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' },
-} as const;
+import { FALLBACK_NIGHT_START } from '@/lib/reminder-plan';
+import { formatClockTime } from '@/utils/date';
 
 /**
- * Your rules: every switch in one place, plus Pause and the user's own data.
+ * Your rules: every switch in one place, plus the user's own data.
  * Thryve works the same whichever way each switch is set.
  */
 export default function YourRulesSheet() {
-  const theme = useTheme();
   const prefs = usePreferences();
-  const { habits, snapshot, resetTo, activePause } = useHabits();
+  const { habits, snapshot, resetTo } = useHabits();
   const { syncOn, moodBackupOn, deleteEverywhere } = useAuth();
-  const [pickingWake, setPickingWake] = useState(false);
+  const [picking, setPicking] = useState<'bedtime' | 'wake' | null>(null);
 
   const habitReminderOn = (id: string) => !prefs.reminderOffIds.includes(id);
   const setHabitReminder = (id: string, on: boolean) =>
@@ -88,260 +68,131 @@ export default function YourRulesSheet() {
   };
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.background }}
-      contentContainerStyle={styles.content}
-      nestedScrollEnabled>
-      <View style={styles.header}>
-        <ThemedText type="title" accessibilityRole="header">
-          Your rules
-        </ThemedText>
-        <ThemedText type="subhead" themeColor="textSecondary">
-          Every switch in one place.
-        </ThemedText>
-      </View>
-
-      <Group title="Reminders">
-        <GroupedList>
-          {[
-            <SwitchRow
-              key="daily"
-              icon={icons.bell}
-              title="Daily reminder"
-              detail="One a day at most"
-              value={prefs.reminderOn}
-              onValueChange={prefs.setReminderOn}
-            />,
-            ...habits.map((habit) => (
-              <SwitchRow
-                key={habit.id}
-                icon={icons.habit}
-                title={habit.title}
-                detail={habitReminderOn(habit.id) ? 'Can be reminded' : 'Your cue does the work'}
-                value={habitReminderOn(habit.id)}
-                onValueChange={(on) => setHabitReminder(habit.id, on)}
-              />
-            )),
-          ]}
-        </GroupedList>
-        <NotificationPromise />
-      </Group>
-
-      <Group title="Quiet hours">
-        <GroupedList>
-          {[
-            <SettingsRow
-              key="bedtime"
-              icon={icons.moon}
-              title="Bedtime"
-              detail={
-                prefs.bedtime === null
-                  ? 'Set it in Bedtime'
-                  : formatClockTime(prefs.bedtime)
-              }
-              accessibilityHint="Opens Bedtime"
-              onPress={() => {
-                router.back();
-                router.navigate('/bedtime');
-              }}
-            />,
-            <SettingsRow
-              key="wake"
-              icon={icons.sun}
-              title="Wake time"
-              detail={formatClockTime(prefs.wakeTime)}
-              accessibilityHint="Change when your quiet hours end"
-              onPress={() => setPickingWake(true)}
-            />,
-          ]}
-        </GroupedList>
+    <SheetContent
+      title="Your rules"
+      footer={<Button label="Done" variant="secondary" onPress={() => router.back()} />}>
+      <SettingsGroup title="Quiet hours">
+        <PlainRow
+          title="Bedtime"
+          detail={prefs.bedtime === null ? `Not set, so from ${formatClockTime(FALLBACK_NIGHT_START)}` : formatClockTime(prefs.bedtime)}
+          hint="Change when your quiet hours start"
+          onPress={() => setPicking('bedtime')}
+        />
+        <PlainRow
+          title="Wake time"
+          detail={formatClockTime(prefs.wakeTime)}
+          hint="Change when your quiet hours end"
+          onPress={() => setPicking('wake')}
+        />
         <GroupNote>Nothing is ever sent between your bedtime and wake time.</GroupNote>
-      </Group>
+      </SettingsGroup>
 
-      <Group title="Feel">
-        <GroupedList>
-          {[
-            <SwitchRow
-              key="haptics"
-              icon={icons.haptics}
-              title="Haptics"
-              detail="Soft taps when you tick a habit"
-              value={prefs.hapticsOn}
-              onValueChange={prefs.setHapticsOn}
-            />,
-            <SwitchRow
-              key="lines"
-              icon={icons.lines}
-              title="Short lines on Home"
-              detail="Like “Two down, two to go”"
-              value={prefs.bearCommentsOn}
-              onValueChange={prefs.setBearCommentsOn}
-            />,
-          ]}
-        </GroupedList>
-      </Group>
-
-      <Group title="Home and grid">
-        <GroupedList>
-          {[
-            <SwitchRow
-              key="count"
-              icon={icons.count}
-              title="Days you showed up"
-              detail="The count that never goes down"
-              value={prefs.showDaysCount}
-              onValueChange={prefs.setShowDaysCount}
-            />,
-            <SwitchRow
-              key="seals"
-              icon={icons.seal}
-              title="Week seals"
-              detail="A stitched border when a week’s target is met"
-              value={prefs.showWeekSeals}
-              onValueChange={prefs.setShowWeekSeals}
-            />,
-          ]}
-        </GroupedList>
-      </Group>
-
-      <Group title="Pause everything">
-        <GroupedList>
-          {[
-            <SettingsRow
-              key="pause"
-              icon={icons.snow}
-              title="Pause everything"
-              detail={
-                activePause
-                  ? `Paused since ${formatLongDate(fromDayKey(activePause.start))}`
-                  : 'For exams, illness or a trip. Free, no time limit'
-              }
-              onPress={() => router.push('/hibernation')}
-            />,
-          ]}
-        </GroupedList>
-      </Group>
-
-      <Group title="Your data">
-        <GroupedList>
-          {[
-            <SettingsRow
-              key="export"
-              icon={icons.export}
-              title="Export my data"
-              detail="Your habits and mood check-ins, as a text file you share"
-              onPress={exportData}
-            />,
-            ...(syncOn ? [<MoodBackupRow key="moods" />] : []),
-            <SettingsRow
-              key="delete-phone"
-              icon={icons.delete}
-              title="Delete on this phone"
-              detail={
-                syncOn
-                  ? 'Clears your habits and check-ins here. Your account copy stays'
-                  : 'Clears your habits and check-ins'
-              }
-              accessibilityHint="Asks before deleting"
-              onPress={deleteOnPhone}
-            />,
-            ...(syncOn
-              ? [
-                  <SettingsRow
-                    key="delete-everywhere"
-                    icon={icons.delete}
-                    title="Delete everywhere"
-                    detail="Clears this phone and your account copy"
-                    accessibilityHint="Asks before deleting"
-                    onPress={deleteBoth}
-                  />,
-                ]
-              : []),
-          ]}
-        </GroupedList>
-      </Group>
-
-      {__DEV__ ? (
-        <Group title="Developer">
-          <GroupedList>
-            {[
-              <SettingsRow
-                key="seed"
-                icon={icons.sample}
-                title="Load sample history"
-                detail="About 10 weeks of placeholder data"
-                onPress={() => resetTo(buildSeed())}
-              />,
-              <SettingsRow
-                key="fresh"
-                icon={icons.fresh}
-                title="Start fresh"
-                detail="No history, the default habits"
-                onPress={() => resetTo(buildEmpty())}
-              />,
-              <SettingsRow
-                key="replay"
-                icon={icons.fresh}
-                title="Replay first launch"
-                detail="Erases history. Welcome and the quiz again, as a new user"
-                onPress={() => {
-                  resetTo(buildEmpty());
-                  // A new user has no reminder and no bedtime until the quiz sets them.
-                  prefs.setReminderOn(false);
-                  prefs.setBedtime(null);
-                  prefs.setQuizAnswers(null);
-                  prefs.setFirstUsedOn(null);
-                  prefs.setSeenExtras([]);
-                  prefs.setCelebratedSeals([]);
-                  prefs.setOnboarded(false);
-                }}
-              />,
-            ]}
-          </GroupedList>
-        </Group>
+      {habits.length > 0 ? (
+        <SettingsGroup title="Which habits the reminder can mention">
+          {habits.map((habit) => (
+            <PlainSwitchRow
+              key={habit.id}
+              title={habit.title}
+              value={habitReminderOn(habit.id)}
+              onValueChange={(on) => setHabitReminder(habit.id, on)}
+            />
+          ))}
+        </SettingsGroup>
       ) : null}
 
-      <View style={styles.done}>
-        <Button label="Done" variant="plain" onPress={() => router.back()} />
-      </View>
+      <SettingsGroup title="Feel">
+        <PlainSwitchRow
+          title="Haptics"
+          detail="Soft taps when you tick a habit"
+          value={prefs.hapticsOn}
+          onValueChange={prefs.setHapticsOn}
+        />
+        <PlainSwitchRow
+          title="Short lines on Home"
+          detail="Like “Two down, two to go”"
+          value={prefs.bearCommentsOn}
+          onValueChange={prefs.setBearCommentsOn}
+        />
+        <PlainSwitchRow
+          title="Week celebration"
+          detail="A small moment when a week is complete"
+          value={prefs.showWeekSeals}
+          onValueChange={prefs.setShowWeekSeals}
+        />
+      </SettingsGroup>
+
+      <SettingsGroup title="Your data">
+        <PlainRow
+          title="Export"
+          detail="Your habits and check-ins, as a text file you share"
+          onPress={exportData}
+        />
+        <PlainRow
+          title="Delete on this phone"
+          detail={
+            syncOn
+              ? 'Clears your habits and check-ins here. Your account copy stays'
+              : 'Clears your habits and check-ins'
+          }
+          hint="Asks before deleting"
+          onPress={deleteOnPhone}
+        />
+        {syncOn ? (
+          <PlainRow
+            title="Delete everywhere"
+            detail="Clears this phone and your account copy"
+            hint="Asks before deleting"
+            onPress={deleteBoth}
+          />
+        ) : null}
+      </SettingsGroup>
+
+      {__DEV__ ? (
+        <SettingsGroup title="Developer">
+          <PlainRow
+            title="Load sample history"
+            detail="About 10 weeks of placeholder data"
+            onPress={() => resetTo(buildSeed())}
+          />
+          <PlainRow
+            title="Start fresh"
+            detail="No habits and no history"
+            onPress={() => resetTo(buildEmpty())}
+          />
+          <PlainRow
+            title="Replay first launch"
+            detail="Erases history. The three slides again, as a new user"
+            onPress={() => {
+              resetTo(buildEmpty());
+              // A new user has no reminder and no bedtime until they set them.
+              prefs.setReminderOn(false);
+              prefs.setBedtime(null);
+              prefs.setQuizAnswers(null);
+              prefs.setFirstUsedOn(null);
+              prefs.setSeenExtras([]);
+              prefs.setCelebratedSeals([]);
+              prefs.setOnboarded(false);
+            }}
+          />
+        </SettingsGroup>
+      ) : null}
 
       <TimePickerSheet
-        visible={pickingWake}
+        visible={picking === 'bedtime'}
+        title="Quiet hours start at"
+        initialMinutes={prefs.bedtime ?? FALLBACK_NIGHT_START}
+        confirmLabel="Set bedtime"
+        onConfirm={prefs.setBedtime}
+        onClose={() => setPicking(null)}
+      />
+      <TimePickerSheet
+        visible={picking === 'wake'}
         title="Quiet hours end at"
         initialMinutes={prefs.wakeTime}
         confirmLabel="Set wake time"
         onConfirm={prefs.setWakeTime}
-        onClose={() => setPickingWake(false)}
+        onClose={() => setPicking(null)}
       />
-    </ScrollView>
+    </SheetContent>
   );
 }
-
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <View style={styles.group}>
-      <ThemedText type="headline" accessibilityRole="header">
-        {title}
-      </ThemedText>
-      {children}
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  content: {
-    paddingHorizontal: Layout.screenPadding,
-    paddingTop: Spacing.xxl,
-    paddingBottom: Spacing.xxxl,
-    gap: Spacing.xxl,
-  },
-  header: {
-    gap: Spacing.xs,
-  },
-  group: {
-    gap: Spacing.md,
-  },
-  done: {
-    alignItems: 'center',
-  },
-});

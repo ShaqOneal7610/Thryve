@@ -1,197 +1,362 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DaysShowedUpCard } from '@/components/grid/days-showed-up-card';
-import { DaySquare, SQUARE_LABELS } from '@/components/habits/day-square';
+import { SKY_HABIT_HEADER, SkyHabitHeader } from '@/components/face/scenes';
+import {
+  countDays,
+  describeCounts,
+  habitStart,
+  monthIndex,
+  monthName,
+  monthWeeks,
+  pageTitle,
+  pageWeeks,
+  weekPages,
+} from '@/components/habit/days';
+import { MonthFaces } from '@/components/habit/month-faces';
+import { PeriodSwipe } from '@/components/habit/period-swipe';
+import { PeriodTitle } from '@/components/habit/period-title';
+import { PlanFooter } from '@/components/habit/plan-footer';
+import { ReminderNote } from '@/components/habit/reminder-note';
+import { GridKey, WeekGrid } from '@/components/habit/week-grid';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { BackGlyph } from '@/components/ui/glyphs';
+import { IconButton } from '@/components/ui/icon-button';
 import { Layout, Spacing } from '@/constants/theme';
 import { useHabits } from '@/context/habits';
-import { usePreferences } from '@/context/preferences';
-import { cueDoingTheWork, habitWeekRow } from '@/data/gentle';
-import { tinyFor } from '@/data/habits';
+import { habitLibrary } from '@/data/habits';
+import { dayCount, doneWord, pastAction, planLines } from '@/data/sentence';
 import { useTheme } from '@/hooks/use-theme';
-import { formatLongDate, fromDayKey, startOfDay, startOfWeek } from '@/utils/date';
+import type { Habit } from '@/types/habits';
+import type { DayKey } from '@/utils/date';
 
-const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const SQUARE_GAP = 8;
-const MAX_SQUARE = 38;
+const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-/**
- * One habit up close: its cue and action, the tiny version, this week's squares and the
- * "Days you showed up" count. After three steady weeks it offers, once, to switch the
- * reminder off, because the cue may be doing the work now.
- */
-export default function HabitDetailSheet() {
-  const theme = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { library, ledger, startedOn, daysFor } = useHabits();
-  const {
-    reminderOn,
-    reminderOffIds,
-    setReminderOffIds,
-    reminderKeptIds,
-    setReminderKeptIds,
-  } = usePreferences();
-  const [width, setWidth] = useState(0);
+/** After the last cell has grown in. Later months simply appear. */
+const WAVE_OVER = 900;
+
+/** One habit up close: how many days, a month of faces (or weeks of squares) and the plan. */
+export default function HabitPage() {
+  const { id, y } = useLocalSearchParams<{ id: string; y?: string }>();
+  const { library } = useHabits();
   const habit = library.find((item) => item.id === id);
+  return habit ? <HabitView key={habit.id} habit={habit} from={Number(y)} /> : <NotHere />;
+}
 
-  if (!habit) {
-    return (
-      <ScrollView
-        style={{ backgroundColor: theme.background }}
-        contentContainerStyle={styles.content}>
-        <ThemedText type="title" accessibilityRole="header">
-          This habit isn&apos;t here anymore.
-        </ThemedText>
-        <View style={styles.done}>
-          <Button label="Done" variant="plain" onPress={() => router.back()} />
-        </View>
-      </ScrollView>
-    );
-  }
+function HabitView({ habit, from }: { habit: Habit; from: number }) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const { ledger, startedOn, daysFor, isActive, setHabitActive } = useHabits();
+  const arrive = useArrival(from);
+  const wave = useWave();
 
-  const row = habitWeekRow(ledger, habit, startOfWeek(startOfDay(new Date())), startedOn[habit.id]);
-  const square = Math.min(MAX_SQUARE, Math.floor((width - SQUARE_GAP * 6) / 7));
-  const reminderOff = reminderOffIds.includes(habit.id);
-  const offerFade =
-    reminderOn &&
-    !reminderOff &&
-    !reminderKeptIds.includes(habit.id) &&
-    cueDoingTheWork(ledger, habit);
+  const sky = theme.scene !== 'ink';
+  const { count } = daysFor(habit.id);
+  const original = habitLibrary.find((item) => item.id === habit.id)?.title;
+  const start = habitStart(ledger, habit.id, startedOn[habit.id]);
+  const paddingTop = Math.max(Spacing.xl, insets.top + Spacing.sm);
+  const gridWidth = Math.min(width, Layout.maxContentWidth) - Layout.screenPadding * 2;
+
+  const openDay = (date: DayKey) =>
+    router.push({ pathname: '/day/[date]', params: { date, habit: habit.id } });
+
+  const top = (
+    <>
+      <IconButton label="Back" onPress={goBack} style={styles.back}>
+        <BackGlyph color={sky ? theme.onSky : theme.text} />
+      </IconButton>
+      <Animated.View style={arrive}>
+        <Headline count={count} past={pastAction(habit, original)} sky={sky} width={width} />
+      </Animated.View>
+    </>
+  );
+  const shared = { habit, start, startedOn: startedOn[habit.id], width: gridWidth, wave, openDay };
 
   return (
     <ScrollView
       style={{ backgroundColor: theme.background }}
-      contentContainerStyle={styles.content}
-      nestedScrollEnabled>
-      <View style={styles.header}>
-        {habit.cue ? (
-          <ThemedText type="footnote" themeColor="textSecondary">
-            {habit.cue}
-          </ThemedText>
-        ) : null}
-        <ThemedText type="title" accessibilityRole="header">
-          {habit.title}
+      contentContainerStyle={styles.page}
+      showsVerticalScrollIndicator={false}
+      bounces={!sky}
+      overScrollMode={sky ? 'never' : 'auto'}>
+      {sky ? (
+        <SkyTop width={width} paddingTop={paddingTop}>
+          {top}
+        </SkyTop>
+      ) : (
+        <View style={[styles.column, { paddingTop }]}>{top}</View>
+      )}
+      <Animated.View
+        style={[
+          styles.column,
+          styles.body,
+          { paddingBottom: Math.max(Spacing.xxxl, insets.bottom + Spacing.lg) },
+          arrive,
+        ]}>
+        {sky ? (
+          <Weeks {...shared} doneWord={doneWord(habit, original)} />
+        ) : (
+          <Month {...shared} />
+        )}
+        <ReminderNote habit={habit} ledger={ledger} />
+        <PlanFooter
+          plan={planLines(habit, original)}
+          archived={!isActive(habit.id)}
+          onEdit={() => router.push({ pathname: '/add-habit', params: { id: habit.id } })}
+          onBringBack={() => setHabitActive(habit.id, true)}
+          onBreathe={habit.id === 'breathing' ? () => router.push('/breathing') : undefined}
+        />
+      </Animated.View>
+    </ScrollView>
+  );
+}
+
+// ─── The count ──────────────────────────────────────────────────────────────
+
+type HeadlineProps = { count: number; past: string | null; sky: boolean; width: number };
+
+/** "26 days / you showed up and stretched". Before the first day: an open invitation. */
+function Headline({ count, past, sky, width }: HeadlineProps) {
+  const { fontScale } = useWindowDimensions();
+  // On the sky the line breaks early, so it stays clear of the sun.
+  const join = sky ? '\n' : ' ';
+  const words =
+    count === 0 ? `is whenever${join}you like` : `you showed up${past ? `${join}and ${past}` : ''}`;
+  const color = sky ? 'onSky' : undefined;
+  return (
+    <View accessible accessibilityRole="header" style={sky ? styles.skyHeadline : styles.headline}>
+      <ThemedText type="count" themeColor={color ?? 'text'}>
+        {count === 0 ? 'Day one' : dayCount(count)}
+      </ThemedText>
+      <ThemedText
+        type="lead"
+        themeColor={color ?? 'textSecondary'}
+        style={sky && fontScale <= BESIDE_SUN && { maxWidth: (width / Layout.designWidth) * 196 * fontScale }}>
+        {words}
+      </ThemedText>
+    </View>
+  );
+}
+
+/** Up to this text size the words fit beside the sun. Larger text goes above it instead. */
+const BESIDE_SUN = 1.15;
+/** The lowest the words may reach in the picture: beside the sun, or above it. */
+const WORDS_END = { beside: 246, above: 156 };
+
+/** The sky with the sun peeking in. With large text the sky simply gets taller. */
+function SkyTop({ width, paddingTop, children }: { width: number; paddingTop: number; children: ReactNode }) {
+  const theme = useTheme();
+  const [wordsEnd, setWordsEnd] = useState(0);
+  const { fontScale } = useWindowDimensions();
+  const k = width / Layout.designWidth;
+  const lowest = fontScale <= BESIDE_SUN ? WORDS_END.beside : WORDS_END.above;
+  const taller = Math.max(0, wordsEnd - lowest * k);
+  return (
+    <View style={{ height: SKY_HABIT_HEADER * k + taller, backgroundColor: theme.skyTop }}>
+      <View style={styles.scene}>
+        <SkyHabitHeader width={width} />
+      </View>
+      <View
+        style={[styles.column, { paddingTop }]}
+        onLayout={({ nativeEvent }) => setWordsEnd(Math.round(nativeEvent.layout.height))}>
+        {children}
+      </View>
+    </View>
+  );
+}
+
+// ─── The days ───────────────────────────────────────────────────────────────
+
+type DaysProps = {
+  habit: Habit;
+  start: DayKey;
+  startedOn?: DayKey;
+  width: number;
+  wave: boolean;
+  openDay: (date: DayKey) => void;
+};
+
+function Month({ habit, start, startedOn, width, wave, openDay }: DaysProps) {
+  const { ledger } = useHabits();
+  const last = monthIndex(ledger.today);
+  const first = Math.min(last, monthIndex(start));
+  // How many months back, so the page stays on "this month" when a new one begins.
+  const [back, setBack] = useState(0);
+  const month = Math.max(first, last - back);
+  const weeks = monthWeeks(ledger, habit, month, startedOn);
+  const change = (next: number) => setBack(last - next);
+  const range = { period: month, first, last, onChange: change };
+
+  return (
+    <View style={styles.month}>
+      <PeriodTitle
+        {...range}
+        title={monthName(month, ledger.today)}
+        summary={describeCounts(countDays(weeks.flat()))}
+        nameOf={(index) => monthName(index, ledger.today)}
+      />
+      <PeriodSwipe {...range}>
+        <MonthFaces
+          key={month}
+          weeks={weeks}
+          today={ledger.today}
+          width={width}
+          wave={wave}
+          onDay={openDay}
+        />
+      </PeriodSwipe>
+    </View>
+  );
+}
+
+function Weeks({ habit, start, startedOn, width, wave, openDay, doneWord }: DaysProps & { doneWord: string }) {
+  const { ledger } = useHabits();
+  const { today } = ledger;
+  const oldest = weekPages(today, start) - 1;
+  const [back, setBack] = useState(0);
+  const page = Math.min(back, oldest);
+  const weeks = pageWeeks(ledger, habit, page, start, startedOn);
+  const titleOf = (index: number) => pageTitle(today, index, start);
+  // Pages count back in time, periods count forward.
+  const range = { period: -page, first: -oldest, last: 0, onChange: (next: number) => setBack(-next) };
+
+  return (
+    <View style={styles.weeks}>
+      <PeriodTitle {...range} title={titleOf(page)} nameOf={(period) => titleOf(-period)} />
+      <PeriodSwipe {...range}>
+        <WeekGrid
+          key={page}
+          weeks={weeks}
+          today={today}
+          width={width}
+          wave={wave}
+          onDay={openDay}
+        />
+      </PeriodSwipe>
+      <GridKey weeks={weeks} doneWord={doneWord} />
+    </View>
+  );
+}
+
+// ─── Motion ─────────────────────────────────────────────────────────────────
+
+/** The page rises (or settles) into place from the Home row that was tapped. */
+function useArrival(from: number) {
+  const reduceMotion = useReducedMotion();
+  const offset = Number.isFinite(from) ? Math.max(-60, Math.min(120, (from - 130) * 0.25)) : 16;
+  const arrived = useSharedValue(reduceMotion ? 1 : 0);
+  useEffect(() => {
+    if (!reduceMotion) arrived.set(withTiming(1, { duration: 300, easing: Easing.out(Easing.cubic) }));
+  }, [arrived, reduceMotion]);
+  return useAnimatedStyle(() => ({
+    opacity: arrived.get(),
+    transform: [{ translateY: (1 - arrived.get()) * offset }],
+  }));
+}
+
+/** True for the first moment only, while the days fill in. */
+function useWave(): boolean {
+  const reduceMotion = useReducedMotion();
+  const [playing, setPlaying] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setPlaying(false), WAVE_OVER);
+    return () => clearTimeout(timer);
+  }, []);
+  return playing && !reduceMotion;
+}
+
+// ─── Not found ──────────────────────────────────────────────────────────────
+
+function NotHere() {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <ScrollView
+      style={{ backgroundColor: theme.background }}
+      contentContainerStyle={[
+        styles.page,
+        styles.column,
+        styles.notHere,
+        {
+          paddingTop: Math.max(Spacing.xl, insets.top + Spacing.sm),
+          paddingBottom: Math.max(Spacing.xxxl, insets.bottom + Spacing.lg),
+        },
+      ]}>
+      <IconButton label="Back" onPress={goBack} style={styles.back}>
+        <BackGlyph color={theme.text} />
+      </IconButton>
+      <View style={styles.notHereWords}>
+        <ThemedText type="largeTitle" accessibilityRole="header">
+          This habit isn&apos;t on this phone
+        </ThemedText>
+        <ThemedText type="lead" themeColor="textSecondary">
+          Everything else is on Home.
         </ThemedText>
       </View>
-
-      <Card style={styles.card}>
-        <ThemedText type="footnote" themeColor="textSecondary">
-          On rough days, this counts too
-        </ThemedText>
-        <ThemedText type="headline">{tinyFor(habit)}</ThemedText>
-      </Card>
-
-      <Card style={styles.card}>
-        <View style={styles.weekHeader}>
-          <ThemedText type="headline">This week</ThemedText>
-          <ThemedText type="subhead" themeColor="accentText">
-            {row.target > 0 ? `${row.count} ${row.count === 1 ? 'day' : 'days'} this week` : 'Paused'}
-          </ThemedText>
-        </View>
-        <View onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}>
-          {width > 0 && square > 0 ? (
-            <View style={[styles.squares, { gap: SQUARE_GAP }]}>
-              {row.cells.map((cell, index) => (
-                <View
-                  key={cell.key}
-                  style={[styles.day, { width: square }]}
-                  accessible
-                  accessibilityLabel={`${formatLongDate(fromDayKey(cell.key))}: ${SQUARE_LABELS[cell.state]}`}>
-                  <ThemedText type="caption" themeColor="textTertiary">
-                    {WEEKDAYS[index]}
-                  </ThemedText>
-                  <DaySquare state={cell.state} size={square} />
-                </View>
-              ))}
-            </View>
-          ) : null}
-        </View>
-      </Card>
-
-      <DaysShowedUpCard count={daysFor(habit.id).count} />
-
-      {offerFade ? (
-        <Card style={styles.card}>
-          <ThemedText type="headline">Want to turn the reminder off?</ThemedText>
-          <ThemedText type="subhead" themeColor="textSecondary">
-            Your cue might be doing the work now.
-          </ThemedText>
-          <View style={styles.actions}>
-            <Button
-              label="Turn it off"
-              onPress={() => setReminderOffIds([...reminderOffIds, habit.id])}
-            />
-            <Button
-              label="Keep it"
-              variant="plain"
-              onPress={() => setReminderKeptIds([...reminderKeptIds, habit.id])}
-            />
-          </View>
-        </Card>
-      ) : null}
-
-      {reminderOff ? (
-        <View style={styles.quiet}>
-          <ThemedText type="footnote" themeColor="textTertiary" style={styles.center}>
-            Reminder off for this habit. Your cue is doing the work.
-          </ThemedText>
-          <Button
-            label="Turn it back on"
-            variant="plain"
-            onPress={() => setReminderOffIds(reminderOffIds.filter((item) => item !== habit.id))}
-          />
-        </View>
-      ) : null}
-
-      <View style={styles.done}>
-        <Button label="Done" variant="plain" onPress={() => router.back()} />
+      <View style={styles.home}>
+        <Button label="Go to Home" onPress={() => router.replace('/')} />
       </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
+  page: {
+    flexGrow: 1,
+  },
+  column: {
+    width: '100%',
+    maxWidth: Layout.maxContentWidth,
+    alignSelf: 'center',
     paddingHorizontal: Layout.screenPadding,
-    paddingTop: Spacing.xxl,
-    paddingBottom: Spacing.xxxl,
+  },
+  body: {
+    flexGrow: 1,
+  },
+  // The arrow itself lines up with the text; the target around it is 48 px.
+  back: {
+    marginLeft: -14,
+  },
+  headline: {
+    marginTop: Spacing.xl,
+    gap: 10,
+  },
+  skyHeadline: {
+    marginTop: 14,
+    gap: 10,
+  },
+  scene: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  month: {
+    paddingTop: Spacing.huge,
+    gap: Spacing.lg,
+  },
+  weeks: {
+    paddingTop: Spacing.lg,
     gap: Spacing.xl,
   },
-  header: {
-    gap: Spacing.xs,
+  notHere: {
+    gap: Spacing.xl,
   },
-  card: {
-    gap: Spacing.sm,
+  notHereWords: {
+    gap: 10,
   },
-  weekHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    marginBottom: Spacing.xs,
-  },
-  squares: {
-    flexDirection: 'row',
-  },
-  day: {
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  actions: {
-    gap: Spacing.xs,
-    marginTop: Spacing.sm,
-  },
-  quiet: {
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  center: {
-    textAlign: 'center',
-  },
-  done: {
-    alignItems: 'center',
+  home: {
+    marginTop: 'auto',
   },
 });

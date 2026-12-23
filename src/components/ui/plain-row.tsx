@@ -59,7 +59,7 @@ export function PlainSwitchRow({ title, detail, value, onValueChange }: PlainSwi
     <Pressable
       accessibilityRole="switch"
       accessibilityLabel={detail ? `${title}. ${detail}` : title}
-      accessibilityState={{ checked: value }}
+      aria-checked={value}
       onPress={() => onValueChange(!value)}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <View style={styles.text}>

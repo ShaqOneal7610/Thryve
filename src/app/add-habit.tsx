@@ -1,211 +1,570 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
+  AccessibilityInfo,
+  BackHandler,
+  Keyboard,
   KeyboardAvoidingView,
-  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
   View,
 } from 'react-native';
+import Animated, { FadeIn, LayoutAnimationConfig, useReducedMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CueChips, type CueChip } from '@/components/add-habit/cue-chips';
-import { TinyVersionCard } from '@/components/add-habit/tiny-version-card';
+import { ChoiceChips } from '@/components/add-habit/choice-chips';
 import {
+  CUES,
+  ideaFor,
+  IDEAS,
   restDaysForTarget,
-  WeeklyTargetCard,
-} from '@/components/add-habit/weekly-target-card';
+  sameCue,
+  savedPlan,
+  tidyAction,
+  tidyCue,
+} from '@/components/add-habit/plan-text';
+import { SentenceInput, type Part } from '@/components/add-habit/sentence-input';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
-import { Layout, Radius, Spacing, Typography } from '@/constants/theme';
-import { useHabits } from '@/context/habits';
-import { DEFAULT_WEEKLY_TARGET } from '@/data/habits';
+import { CloseGlyph, LessGlyph, MoreGlyph } from '@/components/ui/glyphs';
+import { IconButton } from '@/components/ui/icon-button';
+import { Layout, Spacing, Typography } from '@/constants/theme';
+import { useAuth } from '@/context/auth';
+import { useHabits, type HabitChanges } from '@/context/habits';
+import { usePreferences } from '@/context/preferences';
+import { DEFAULT_WEEKLY_TARGET, habitLibrary, targetFor } from '@/data/habits';
+import { joinCue, titleOf, type CueParts } from '@/data/sentence';
 import { useTheme } from '@/hooks/use-theme';
+import type { Habit } from '@/types/habits';
 import { softTap } from '@/utils/haptics';
 
+/** How long a picked cue stays on show before the ideas for the second half come in. */
+const NEXT_PART_DELAY = 450;
+
+const libraryTitleOf = (id: string) => habitLibrary.find((habit) => habit.id === id)?.title;
+
 /**
- * Add habit as one if-then sentence: "After I ___, I will ___". If-then plans are the
- * best-supported habit technique, and the new habit follows a moment the person already
- * has. Each habit also gets a tiny version and a weekly target with rest days.
- *
- * Opened from the habit library.
+ * One habit as one if-then sentence: "After my last class, I will walk outside." If-then
+ * plans are the best-supported habit technique. `?id=` edits that habit instead, and
+ * before the first habit exists this is the last step of first launch.
  */
-export default function AddHabitSheet() {
+export default function AddHabitScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { library } = useHabits();
+  const habit = id ? library.find((item) => item.id === id) : undefined;
+  if (id && !habit) return <Redirect href="/" />;
+  return <HabitForm key={id ?? 'new'} habit={habit} />;
+}
+
+type Plan = {
+  cue: CueParts;
+  action: string;
+  /** Null until it's typed: then the idea's own tiny version is used. */
+  tiny: string | null;
+  target: number;
+};
+
+function planFor(habit?: Habit): Plan {
+  if (!habit) {
+    return {
+      cue: { lead: 'After', moment: '' },
+      action: '',
+      tiny: null,
+      target: DEFAULT_WEEKLY_TARGET,
+    };
+  }
+  return { ...savedPlan(habit, libraryTitleOf(habit.id)), target: targetFor(habit) };
+}
+
+/** Closes to wherever this was opened from. */
+const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+function HabitForm({ habit }: { habit?: Habit }) {
   const theme = useTheme();
-  const { addCustomHabit } = useHabits();
-  const [cueText, setCueText] = useState('');
-  const [chip, setChip] = useState<CueChip | null>(null);
-  const [action, setAction] = useState('');
-  const [tiny, setTiny] = useState('');
-  const [target, setTarget] = useState(DEFAULT_WEEKLY_TARGET);
-  const [focused, setFocused] = useState<'cue' | 'action' | null>(null);
+  const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
+  const { isActive, addCustomHabit, updateHabit, setHabitActive, ledger } = useHabits();
+  const { choice, continueAsGuest } = useAuth();
+  const { onboarded, firstUsedOn, setOnboarded, setFirstUsedOn } = usePreferences();
 
-  const ready = cueText.trim().length > 0 && action.trim().length > 0;
+  const [start] = useState(() => planFor(habit));
+  const [cue, setCue] = useState(start.cue);
+  const [action, setAction] = useState(start.action);
+  const [typedTiny, setTypedTiny] = useState(start.tiny);
+  const [target, setTarget] = useState(start.target);
 
-  const add = () => {
-    if (!ready) return;
-    const trimmedAction = action.trim();
-    const title = trimmedAction.charAt(0).toUpperCase() + trimmedAction.slice(1);
-    const cue = chip && chip.fill === cueText.trim() ? chip.cue : `After I ${cueText.trim()}`;
-    addCustomHabit({
-      title,
-      cue,
-      tinyAction: tiny.trim() || title,
-      weeklyTarget: target,
-      restDaysPerWeek: restDaysForTarget(target),
-    });
-    softTap();
-    router.back();
+  /** Which half of the sentence the chips are for. */
+  const [part, setPart] = useState<Part>('cue');
+  const [focused, setFocused] = useState<Part | null>(null);
+  const [picks, setPicks] = useState({ cue: 0, action: 0 });
+  const [asking, setAsking] = useState<'leave' | 'archive' | null>(null);
+
+  const cueRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const actionRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const nextPart = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const finished = useRef(false);
+
+  const idea = habit ? undefined : ideaFor(action);
+  const tiny = typedTiny ?? idea?.tiny ?? '';
+  const tidy = { cue: tidyCue(cue), action: tidyAction(action) };
+  // A habit made before cues existed can still be saved without one.
+  const ready = !!tidy.action && (!!tidy.cue.moment || (!!habit && !start.cue.moment));
+  const changed =
+    !sameCue(tidy.cue, tidyCue(start.cue)) ||
+    tidy.action !== tidyAction(start.action) ||
+    typedTiny !== start.tiny ||
+    target !== start.target;
+
+  const { scrollRef, scroll, keyboardUp } = useKeyboardScroll();
+
+  useEffect(() => () => clearTimeout(nextPart.current), []);
+
+  const ask = (question: 'leave' | 'archive') => {
+    Keyboard.dismiss();
+    setAsking(question);
+    if (process.env.EXPO_OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(QUESTIONS[question].title);
+    }
+  };
+  const leave = () => {
+    if (changed) ask('leave');
+    else close();
   };
 
-  const inputStyle = (field: 'cue' | 'action') => [
-    styles.input,
-    {
-      backgroundColor: theme.surface,
-      color: theme.text,
-      borderColor: focused === field ? theme.accentText : theme.separator,
-    },
-  ];
+  useEffect(() => {
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (asking) {
+        setAsking(null);
+        return true;
+      }
+      if (!changed) return false;
+      Keyboard.dismiss();
+      setAsking('leave');
+      return true;
+    });
+    return () => back.remove();
+  }, [asking, changed]);
+
+  const goTo = (next: Part) => {
+    clearTimeout(nextPart.current);
+    setAsking(null);
+    setPart(next);
+  };
+
+  const pickCue = (index: number) => {
+    softTap();
+    goTo('cue');
+    setCue(CUES[index]);
+    setPicks((now) => ({ ...now, cue: now.cue + 1 }));
+    Keyboard.dismiss();
+    if (!tidy.action) nextPart.current = setTimeout(() => setPart('action'), NEXT_PART_DELAY);
+  };
+  const pickIdea = (index: number) => {
+    softTap();
+    goTo('action');
+    setAction(IDEAS[index].action);
+    setPicks((now) => ({ ...now, action: now.action + 1 }));
+    Keyboard.dismiss();
+  };
+
+  const changeTarget = (next: number) => {
+    softTap();
+    setAsking(null);
+    setTarget(next);
+    // Android reads the live region; iOS needs telling.
+    if (process.env.EXPO_OS === 'ios') AccessibilityInfo.announceForAccessibility(daysText(next));
+  };
+
+  const save = () => {
+    // A second tap while the screen closes must not make a second habit.
+    if (!ready || finished.current) return;
+    finished.current = true;
+    softTap();
+    Keyboard.dismiss();
+
+    if (habit) {
+      const changes: HabitChanges = {};
+      if (!sameCue(tidy.cue, tidyCue(start.cue))) changes.cue = joinCue(tidy.cue);
+      // Only new words rename it, so "10-minute walk" survives a change of cue.
+      if (tidy.action !== tidyAction(start.action)) changes.title = titleOf(tidy.action);
+      if (tiny !== start.tiny) changes.tinyAction = tiny.trim() || titleOf(tidy.action);
+      if (target !== start.target) {
+        changes.weeklyTarget = target;
+        changes.restDaysPerWeek = restDaysForTarget(target);
+      }
+      updateHabit(habit.id, changes);
+      close();
+      return;
+    }
+
+    const title = titleOf(tidy.action);
+    const words = {
+      cue: joinCue(tidy.cue),
+      tinyAction: tiny.trim() || idea?.tiny || title,
+      weeklyTarget: target,
+      restDaysPerWeek: restDaysForTarget(target),
+    };
+    if (idea?.libraryId) {
+      // Already on the list, or archived earlier: the same habit, with its days.
+      updateHabit(idea.libraryId, { title: libraryTitleOf(idea.libraryId), ...words });
+      setHabitActive(idea.libraryId, true);
+    } else {
+      addCustomHabit({ title, ...words });
+    }
+
+    if (!onboarded) {
+      if (choice === null) continueAsGuest();
+      if (!firstUsedOn) setFirstUsedOn(ledger.today);
+      setOnboarded(true);
+      router.replace('/');
+      return;
+    }
+    router.dismissTo('/');
+  };
+
+  const archive = () => {
+    if (!habit || finished.current) return;
+    finished.current = true;
+    softTap();
+    setHabitActive(habit.id, false);
+    router.dismissTo('/');
+  };
+
+  const heading =
+    part === 'action' ? 'What will you do?' : cue.lead === 'When' ? 'When?' : `${cue.lead} what?`;
+  const onList = !!idea?.libraryId && isActive(idea.libraryId);
+  const question = asking ? QUESTIONS[asking] : null;
 
   return (
     <KeyboardAvoidingView
-      behavior={process.env.EXPO_OS === 'ios' ? 'padding' : undefined}
-      style={[styles.flex, { backgroundColor: theme.background }]}>
-      <View style={styles.topBar}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.back()}
-          hitSlop={8}
-          style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}>
-          <ThemedText type="body" themeColor="textSecondary">
-            Cancel
-          </ThemedText>
-        </Pressable>
-        <ThemedText type="headline" accessibilityRole="header" style={styles.topTitle}>
-          New habit
-        </ThemedText>
-        <View style={styles.cancel} />
-      </View>
-
+      behavior="padding"
+      style={[styles.screen, { backgroundColor: theme.background }]}>
+      {/* The screen underneath may have set its own over the big face. */}
+      <StatusBar style={theme.isDark ? 'light' : 'dark'} />
       <ScrollView
-        contentContainerStyle={styles.content}
+        ref={scrollRef}
+        {...scroll.view}
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: Math.max(Spacing.xl, insets.top + Spacing.sm) },
+        ]}
         keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        nestedScrollEnabled>
-        <View style={styles.field}>
-          <ThemedText type="largeTitle" themeColor="textSecondary">
-            After I
-          </ThemedText>
-          <TextInput
-            value={cueText}
-            onChangeText={(text) => {
-              setCueText(text);
-              if (chip && chip.fill !== text.trim()) setChip(null);
-            }}
-            onFocus={() => setFocused('cue')}
-            onBlur={() => setFocused(null)}
-            placeholder="brush my teeth at night"
-            placeholderTextColor={theme.textTertiary}
-            maxLength={40}
-            returnKeyType="next"
-            accessibilityLabel="After I, the moment you already have"
-            style={inputStyle('cue')}
-          />
-        </View>
+        showsVerticalScrollIndicator={false}>
+        <IconButton label="Close" onPress={leave} style={styles.close}>
+          <CloseGlyph color={theme.text} />
+        </IconButton>
+        <View
+          accessible
+          accessibilityRole="header"
+          accessibilityLabel={habit ? 'Edit habit' : 'New habit'}
+          style={styles.title}
+        />
 
-        <View style={styles.field}>
-          <ThemedText type="largeTitle" themeColor="textSecondary">
-            I will
-          </ThemedText>
-          <TextInput
-            value={action}
-            onChangeText={setAction}
-            onFocus={() => setFocused('action')}
-            onBlur={() => setFocused(null)}
-            placeholder="breathe slowly for 1 minute"
-            placeholderTextColor={theme.textTertiary}
-            maxLength={40}
-            returnKeyType="done"
-            accessibilityLabel="I will, the new habit"
-            style={inputStyle('action')}
-          />
-        </View>
-
-        <CueChips
-          selected={chip}
-          onSelect={(next) => {
-            softTap();
-            setChip(next);
-            setCueText(next.fill);
+        <SentenceInput
+          cue={cue}
+          action={action}
+          part={part}
+          focused={focused}
+          picks={picks}
+          cueRef={cueRef}
+          actionRef={actionRef}
+          onChangeCue={(moment) =>
+            // Starting over also drops a "When" that came with a chip.
+            setCue((now) => ({ lead: moment ? now.lead : 'After', moment }))
+          }
+          onChangeAction={setAction}
+          onPick={(next) => {
+            goTo(next);
+            (next === 'cue' ? cueRef : actionRef).current?.focus();
           }}
+          onFocus={(next) => {
+            goTo(next);
+            setFocused(next);
+            scroll.show(next);
+          }}
+          onBlur={(left) => {
+            setFocused((now) => (now === left ? null : now));
+            if (left === 'cue') setCue(tidyCue);
+            else setAction(tidyAction);
+          }}
+          onLayout={scroll.onSentence}
         />
 
-        <View style={styles.cards}>
-          <TinyVersionCard value={tiny} onChange={setTiny} />
-          <WeeklyTargetCard target={target} onChange={setTarget} />
+        <Animated.View key={part} entering={reduceMotion ? undefined : FadeIn.duration(220)}>
+          <ThemedText
+            type="label"
+            themeColor="textSecondary"
+            accessibilityRole="header"
+            accessibilityLiveRegion="polite"
+            style={styles.heading}>
+            {heading}
+          </ThemedText>
+          {part === 'cue' ? (
+            <ChoiceChips
+              label={heading}
+              choices={CUES.map((item) => item.moment)}
+              selected={CUES.findIndex((item) => sameCue(item, tidy.cue))}
+              onSelect={pickCue}
+            />
+          ) : (
+            <ChoiceChips
+              label={heading}
+              choices={IDEAS.map((item) => item.action)}
+              selected={IDEAS.findIndex((item) => item === ideaFor(action))}
+              onSelect={pickIdea}
+            />
+          )}
+        </Animated.View>
+        {onList ? (
+          <ThemedText type="footnote" themeColor="textSecondary" style={styles.note}>
+            This one is already on your list. Starting it here updates it.
+          </ThemedText>
+        ) : null}
+
+        <View style={styles.tiny} onLayout={scroll.onTiny}>
+          <ThemedText type="label" themeColor="textSecondary">
+            Tiny version for hard days
+          </ThemedText>
+          <TextInput
+            value={tiny}
+            onChangeText={setTypedTiny}
+            onFocus={() => {
+              setAsking(null);
+              scroll.show('tiny');
+            }}
+            placeholder="Something that takes a minute"
+            placeholderTextColor={theme.textQuiet}
+            selectionColor={theme.text}
+            maxLength={Math.max(40, tiny.length)}
+            returnKeyType="done"
+            accessibilityLabel="Tiny version for hard days"
+            style={[styles.input, { color: theme.text, borderBottomColor: theme.text }]}
+          />
         </View>
 
-        <ThemedText type="footnote" themeColor="textTertiary" style={styles.center}>
-          Most habits take about 2 to 3 months to feel automatic. Some take longer.
-          That’s normal.
-        </ThemedText>
+        {/* Out of the way while the archive question covers this part of the screen. */}
+        <View style={[styles.days, asking === 'archive' && styles.away]}>
+          <ThemedText type="row" accessibilityLiveRegion="polite" style={styles.daysText}>
+            {daysText(target)}
+          </ThemedText>
+          <IconButton
+            label="Fewer days"
+            soft
+            disabled={target <= 1}
+            onPress={() => changeTarget(target - 1)}>
+            <LessGlyph color={theme.text} />
+          </IconButton>
+          <IconButton
+            label="More days"
+            soft
+            disabled={target >= 7}
+            onPress={() => changeTarget(target + 1)}>
+            <MoreGlyph color={theme.text} />
+          </IconButton>
+        </View>
 
-        <Button
-          label="Add habit"
-          disabled={!ready}
-          accessibilityHint={ready ? undefined : 'Fill in both parts of the sentence first'}
-          onPress={add}
-        />
+        {habit && isActive(habit.id) && asking !== 'archive' ? (
+          <View style={styles.archive}>
+            <Button label="Archive this habit" variant="plain" onPress={() => ask('archive')} />
+          </View>
+        ) : null}
       </ScrollView>
+
+      <View
+        style={[
+          styles.footer,
+          {
+            paddingBottom: keyboardUp
+              ? Spacing.md
+              : Math.max(Spacing.xxxl, insets.bottom + Spacing.lg),
+          },
+        ]}>
+        <LayoutAnimationConfig skipEntering>
+          {question ? (
+            <Animated.View
+              key={asking}
+              entering={reduceMotion ? undefined : FadeIn.duration(220)}
+              accessibilityLiveRegion="polite"
+              style={styles.question}>
+              <ThemedText type="row" accessibilityRole="header">
+                {question.title}
+              </ThemedText>
+              {question.line ? (
+                <ThemedText type="body" themeColor="textSecondary">
+                  {question.line}
+                </ThemedText>
+              ) : null}
+              <View style={styles.answers}>
+                {asking === 'leave' ? (
+                  <>
+                    <Button label="Keep editing" onPress={() => setAsking(null)} />
+                    <Button label="Discard" variant="plain" onPress={close} />
+                  </>
+                ) : (
+                  <>
+                    <Button label="Archive" onPress={archive} />
+                    <Button label="Keep it" variant="plain" onPress={() => setAsking(null)} />
+                  </>
+                )}
+              </View>
+            </Animated.View>
+          ) : (
+            <Button
+              label={habit ? 'Save changes' : 'Start this habit'}
+              disabled={!ready}
+              accessibilityHint={ready ? undefined : 'Fill in both parts of the sentence first'}
+              onPress={save}
+            />
+          )}
+        </LayoutAnimationConfig>
+      </View>
     </KeyboardAvoidingView>
   );
 }
 
+const QUESTIONS = {
+  leave: { title: 'Leave without saving?', line: null },
+  archive: {
+    title: 'Archive this habit?',
+    line: 'Its days are kept. You can bring it back in Settings.',
+  },
+} as const;
+
+const daysText = (target: number) => (target === 1 ? '1 day a week' : `${target} days a week`);
+
+type Spot = Part | 'tiny';
+
+/** Keeps the part being typed in view above the keyboard, on both platforms. */
+function useKeyboardScroll() {
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [keyboardUp, setKeyboardUp] = useState(false);
+  const spots = useRef({ cue: 0, action: 0, tiny: 0 });
+  const viewport = useRef(0);
+  const current = useRef<Spot | null>(null);
+
+  const reveal = () => {
+    if (!current.current) return;
+    // Bottom of the part, with a little air under it.
+    const bottom = spots.current[current.current] + Spacing.lg;
+    scrollRef.current?.scrollTo({ y: Math.max(0, bottom - viewport.current), animated: true });
+  };
+
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => setKeyboardUp(true));
+    const hidden = Keyboard.addListener('keyboardDidHide', () => {
+      current.current = null;
+      setKeyboardUp(false);
+    });
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+
+  return {
+    scrollRef,
+    keyboardUp,
+    scroll: {
+      view: {
+        onLayout: (event: { nativeEvent: { layout: { height: number } } }) => {
+          const { height } = event.nativeEvent.layout;
+          const shrank = height < viewport.current;
+          viewport.current = height;
+          // The keyboard just took the bottom of the screen.
+          if (shrank) reveal();
+        },
+      },
+      show: (spot: Spot) => {
+        current.current = spot;
+        reveal();
+      },
+      onSentence: (event: { nativeEvent: { layout: { y: number; height: number } } }) => {
+        const { y, height } = event.nativeEvent.layout;
+        spots.current.cue = y + height / 2;
+        spots.current.action = y + height;
+      },
+      onTiny: (event: { nativeEvent: { layout: { y: number; height: number } } }) => {
+        const { y, height } = event.nativeEvent.layout;
+        spots.current.tiny = y + height;
+      },
+    },
+  };
+}
+
 const styles = StyleSheet.create({
-  flex: {
+  screen: {
     flex: 1,
   },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Layout.screenPadding - Spacing.sm,
-    paddingTop: Spacing.lg,
-    minHeight: 56,
-  },
-  cancel: {
-    minWidth: 72,
-    minHeight: 44,
-    paddingHorizontal: Spacing.sm,
-    justifyContent: 'center',
-  },
-  topTitle: {
+  scroll: {
     flex: 1,
-    textAlign: 'center',
   },
   content: {
+    width: '100%',
+    maxWidth: Layout.maxContentWidth,
+    alignSelf: 'center',
     paddingHorizontal: Layout.screenPadding,
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.xxxl,
-    gap: Spacing.xl,
+    paddingBottom: Spacing.xxl,
   },
-  field: {
-    gap: Spacing.sm,
+  close: {
+    marginLeft: -14,
+  },
+  title: {
+    height: Spacing.xl,
+  },
+  heading: {
+    // The picture's 15 px lines are 1 px taller than ours.
+    marginTop: Spacing.xl + 1,
+    marginBottom: Spacing.md,
+  },
+  note: {
+    marginTop: Spacing.md,
+  },
+  tiny: {
+    marginTop: Spacing.xxxl + 1,
   },
   input: {
-    ...Typography.title,
-    borderWidth: 1.5,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    minHeight: 56,
+    ...Typography.row,
+    // A set line height clips typed text on iPhone.
+    lineHeight: undefined,
+    minHeight: 48,
+    padding: 0,
+    borderBottomWidth: 2,
+    outlineColor: 'transparent',
   },
-  cards: {
-    gap: Spacing.md,
+  days: {
+    marginTop: 28,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
   },
-  center: {
-    textAlign: 'center',
+  away: {
+    opacity: 0,
+    pointerEvents: 'none',
   },
-  pressed: {
-    opacity: 0.6,
+  daysText: {
+    flex: 1,
+  },
+  archive: {
+    marginTop: Spacing.xxl,
+    alignItems: 'flex-start',
+    marginLeft: -Spacing.lg,
+  },
+  footer: {
+    width: '100%',
+    maxWidth: Layout.maxContentWidth,
+    alignSelf: 'center',
+    paddingHorizontal: Layout.screenPadding,
+    paddingTop: Spacing.sm,
+  },
+  question: {
+    paddingTop: Spacing.xxl,
+    gap: Spacing.xs,
+  },
+  answers: {
+    marginTop: Spacing.lg,
+    gap: Spacing.xs,
   },
 });

@@ -3,7 +3,8 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
+import { LessGlyph, MoreGlyph } from '@/components/ui/glyphs';
+import { IconButton } from '@/components/ui/icon-button';
 import { Layout, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatClockTime } from '@/utils/date';
@@ -46,17 +47,24 @@ export function TimePickerSheet({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="Close" />
-      <View style={[styles.sheet, { backgroundColor: theme.surface }]}>
-        <ThemedText type="title">{title}</ThemedText>
+      <Pressable style={[styles.scrim, { backgroundColor: theme.text }]}
+        onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel="Close" />
+      <View style={[styles.sheet, { backgroundColor: theme.background }]}>
+        <ThemedText type="title" accessibilityRole="header">
+          {title}
+        </ThemedText>
         <View style={styles.stepper}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Earlier" onPress={() => step(-STEP)}>
-            <Icon name={{ ios: 'minus.circle', android: 'remove_circle', web: 'remove_circle' }} size={32} />
-          </Pressable>
-          <ThemedText type="largeTitle">{formatClockTime(draft)}</ThemedText>
-          <Pressable accessibilityRole="button" accessibilityLabel="Later" onPress={() => step(STEP)}>
-            <Icon name={{ ios: 'plus.circle', android: 'add_circle', web: 'add_circle' }} size={32} />
-          </Pressable>
+          <IconButton soft label="Earlier" onPress={() => step(-STEP)}>
+            <LessGlyph color={theme.text} />
+          </IconButton>
+          <ThemedText type="largeTitle" accessibilityLiveRegion="polite">
+            {formatClockTime(draft)}
+          </ThemedText>
+          <IconButton soft label="Later" onPress={() => step(STEP)}>
+            <MoreGlyph color={theme.text} />
+          </IconButton>
         </View>
         <Button
           label={confirmLabel}
@@ -72,9 +80,11 @@ export function TimePickerSheet({
 
 const styles = StyleSheet.create({
   scrim: {
-    flex: 1,
+    ...StyleSheet.absoluteFill,
+    opacity: 0.4,
   },
   sheet: {
+    marginTop: 'auto',
     borderTopLeftRadius: Radius.lg,
     borderTopRightRadius: Radius.lg,
     padding: Layout.screenPadding,

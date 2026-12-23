@@ -132,3 +132,8 @@ export function doneWord(habit: Named, libraryTitle?: string): string {
   const past = pastTense(trimEnd(habit.title).split(/\s+/)[0] ?? '');
   return past ? upperFirst(past) : 'Done';
 }
+
+/** "26 days", "1 day". */
+export function dayCount(count: number): string {
+  return count === 1 ? '1 day' : `${count} days`;
+}

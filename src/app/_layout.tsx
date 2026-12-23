@@ -36,9 +36,14 @@ const sheet = (...detents: number[]) => ({
   sheetCornerRadius: Radius.lg,
 });
 
+const fullScreen = {
+  presentation: 'fullScreenModal' as const,
+  animation: 'slide_from_bottom' as const,
+};
+
 /**
- * Root navigator, themed from the user's palette. On first launch only the welcome and
- * setup screens are reachable; once setup is done, only the app is.
+ * Root navigator, themed from the user's palette. On first launch only the welcome
+ * slides and Add habit are reachable; once there's a first habit, the app is.
  */
 function ThemedRoot({ reloadAccount }: { reloadAccount: () => void }) {
   const theme = useTheme();
@@ -85,6 +90,7 @@ function ThemedRoot({ reloadAccount }: { reloadAccount: () => void }) {
 
   return (
     <ThemeProvider value={navigationTheme}>
+      {/* Home sets its own over the big face. */}
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
       {ready ? <ReminderSync /> : null}
       {ready ? (
@@ -97,12 +103,14 @@ function ThemedRoot({ reloadAccount }: { reloadAccount: () => void }) {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="habits" options={sheet(0.9)} />
             <Stack.Screen name="reminder" options={sheet(0.85, 1)} />
-            <Stack.Screen name="day/[date]" options={sheet(0.65, 1)} />
+            <Stack.Screen name="day/[date]" options={sheet(0.62, 1)} />
             <Stack.Screen name="check-in" options={sheet(0.85, 1)} />
             <Stack.Screen name="account-sign-in" options={sheet(0.6, 1)} />
             <Stack.Screen name="sync-offer" options={sheet(0.6, 1)} />
-            <Stack.Screen name="delete-account" options={sheet(0.55, 1)} />
-            <Stack.Screen name="habit/[id]" options={sheet(0.75, 1)} />
+            <Stack.Screen name="delete-account" options={sheet(0.62, 1)} />
+            {/* The page draws its own way in, from the row that was tapped. */}
+            <Stack.Screen name="habit/[id]" options={{ animation: 'fade', animationDuration: 200 }} />
+            <Stack.Screen name="breathing" options={fullScreen} />
             <Stack.Screen name="your-rules" options={sheet(0.9, 1)} />
             <Stack.Screen name="hibernation" options={sheet(0.75, 1)} />
           </Stack.Protected>
@@ -111,9 +119,12 @@ function ThemedRoot({ reloadAccount }: { reloadAccount: () => void }) {
             <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
           </Stack.Protected>
 
-          {/* "Let's get to know you": first launch, and again from Settings. */}
+          {/* Hidden in version 1: nothing links to these, but the code and saved data stay. */}
+          <Stack.Screen name="meditate" />
+          <Stack.Screen name="bedtime" />
           <Stack.Screen name="quiz" options={{ gestureEnabled: false }} />
-          <Stack.Screen name="add-habit" options={sheet(1)} />
+          {/* Also the last step of first launch, so it sits outside the guards. */}
+          <Stack.Screen name="add-habit" options={fullScreen} />
           <Stack.Screen name="email-sign-in" options={sheet(0.75, 1)} />
           <Stack.Screen name="auth/callback" options={{ animation: 'fade' }} />
         </Stack>

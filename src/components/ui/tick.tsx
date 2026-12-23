@@ -48,7 +48,7 @@ export function Tick({ title, state, auto, onPress, onTiny }: TickProps) {
     <Pressable
       accessibilityRole="checkbox"
       accessibilityLabel={title}
-      accessibilityState={{ checked: on }}
+      aria-checked={on}
       accessibilityValue={
         state === 'tiny' ? { text: 'Tiny version done' } : auto ? { text: 'Filled in from your activity' } : undefined
       }
@@ -62,11 +62,11 @@ export function Tick({ title, state, auto, onPress, onTiny }: TickProps) {
       delayLongPress={350}
       style={({ pressed }) => [styles.target, pressed && styles.pressed]}>
       {on ? (
-        <Animated.View style={pop}>
+        <Animated.View style={[styles.drawing, pop]}>
           <SmallFace size={44} tiny={state === 'tiny'} />
         </Animated.View>
       ) : (
-        <View style={[styles.empty, { borderColor: theme.controlBorder }]} />
+        <View style={[styles.drawing, styles.empty, { borderColor: theme.controlBorder }]} />
       )}
     </Pressable>
   );
@@ -80,6 +80,11 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.7,
+  },
+  // A hold swaps the drawing under the finger. The press belongs to the target around it,
+  // so letting go always reaches it.
+  drawing: {
+    pointerEvents: 'none',
   },
   // The picture draws radius 20.8 with a 2 px line, so the outline is 43.6 across.
   empty: {

@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Face } from '@/components/face/face';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
-import { Layout, Radius, Spacing } from '@/constants/theme';
+import { SheetContent } from '@/components/ui/sheet-content';
+import { Radius, Spacing } from '@/constants/theme';
 import { useHabits } from '@/context/habits';
 import { usePreferences } from '@/context/preferences';
 import { useTheme } from '@/hooks/use-theme';
@@ -23,10 +24,10 @@ const reasonLabel = (reason: PauseReason) =>
   REASONS.find((item) => item.id === reason)?.label ?? 'Other';
 
 /**
- * Hibernation: pause everything for as long as life needs. Free, no time limit, and
+ * Pause (once called Hibernation): stops everything for as long as life needs. Free, no time limit, and
  * nothing is lost. While paused, days show as snow and the reminder stays quiet.
  */
-export default function HibernationSheet() {
+export default function PauseSheet() {
   const theme = useTheme();
   const { activePause, startPause, endPause } = useHabits();
   const { pauseReasons, setPauseReasons } = usePreferences();
@@ -34,113 +35,75 @@ export default function HibernationSheet() {
 
   if (activePause) {
     const pausedFor = pauseReasons[activePause.id];
+    const since = `Since ${formatLongDate(fromDayKey(activePause.start))}`;
     return (
-      <ScrollView
-        style={{ backgroundColor: theme.background }}
-        contentContainerStyle={styles.content}>
+      <SheetContent
+        title="Paused"
+        subtitle={`${since}${pausedFor ? `, ${reasonLabel(pausedFor).toLowerCase()}` : ''}. Your habits and history are all still here.`}
+        footer={
+          <Button
+            label="Start again"
+            onPress={() => {
+              endPause();
+              router.back();
+            }}
+          />
+        }>
         <View style={styles.face}>
-          <Face size={160} mood="asleep" />
+          <Face size={200} mood="asleep" smile={0.4} craters={theme.scene === 'night'} />
         </View>
-        <View style={styles.text}>
-          <ThemedText type="title" accessibilityRole="header">
-            Everything is paused
-          </ThemedText>
-          <ThemedText type="body" themeColor="textSecondary">
-            Since {formatLongDate(fromDayKey(activePause.start))}
-          </ThemedText>
-          {pausedFor ? (
-            <ThemedText type="subhead" themeColor="textTertiary">
-              {reasonLabel(pausedFor)}
-            </ThemedText>
-          ) : null}
-          <ThemedText type="body" themeColor="textSecondary">
-            Your habits and history are all still here. Start again whenever you’re ready.
-          </ThemedText>
-        </View>
-        <Button
-          label="Start again"
-          onPress={() => {
-            endPause();
-            router.back();
-          }}
-        />
-      </ScrollView>
+      </SheetContent>
     );
   }
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.background }}
-      contentContainerStyle={styles.content}>
-      <View style={styles.face}>
-        <Face size={140} mood="asleep" />
-      </View>
-      <View style={styles.text}>
-        <ThemedText type="title" accessibilityRole="header">
-          Pause everything
-        </ThemedText>
-        <ThemedText type="body" themeColor="textSecondary">
-          Pause everything for exams, illness or a trip. Your weekly target and reminder go
-          quiet, days show as snow, and nothing is lost. No time limit. Always free.
-        </ThemedText>
-      </View>
-
+    <SheetContent
+      title="Pause"
+      subtitle="For exams, illness or a trip. Your reminder and weekly targets go quiet and nothing is lost. No time limit, always free."
+      footer={
+        <Button
+          label="Pause"
+          onPress={() => {
+            const id = startPause();
+            if (reason) setPauseReasons({ ...pauseReasons, [id]: reason });
+            router.back();
+          }}
+        />
+      }>
       <View style={styles.reasons}>
-        <ThemedText type="headline">What’s going on? (optional)</ThemedText>
-        <View style={styles.chips} accessibilityRole="radiogroup">
+        <ThemedText type="label" themeColor="textSecondary">
+          What for? Optional, and only kept on this phone.
+        </ThemedText>
+        <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="What for?">
           {REASONS.map((item) => {
             const selected = reason === item.id;
             return (
               <Pressable
                 key={item.id}
                 accessibilityRole="radio"
-                accessibilityLabel={item.label}
-                accessibilityState={{ checked: selected }}
+                aria-checked={selected}
                 onPress={() => setReason(selected ? null : item.id)}
                 style={({ pressed }) => [
                   styles.chip,
-                  {
-                    backgroundColor: selected ? theme.accentSoft : theme.surface,
-                    borderColor: selected ? theme.accentText : theme.separator,
-                  },
+                  { backgroundColor: selected ? theme.accent : theme.surfaceMuted },
                   pressed && styles.pressed,
                 ]}>
-                <ThemedText type="subhead" themeColor={selected ? 'accentText' : 'text'}>
+                <ThemedText type="chip" themeColor={selected ? 'onAccent' : 'text'}>
                   {item.label}
                 </ThemedText>
               </Pressable>
             );
           })}
         </View>
-        <ThemedText type="footnote" themeColor="textTertiary">
-          Only kept on this phone.
-        </ThemedText>
       </View>
-
-      <Button
-        label="Pause everything"
-        onPress={() => {
-          const id = startPause();
-          if (reason) setPauseReasons({ ...pauseReasons, [id]: reason });
-          router.back();
-        }}
-      />
-    </ScrollView>
+    </SheetContent>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    paddingHorizontal: Layout.screenPadding,
-    paddingTop: Spacing.xxl,
-    paddingBottom: Spacing.xxxl,
-    gap: Spacing.xxl,
-  },
   face: {
     alignItems: 'center',
-  },
-  text: {
-    gap: Spacing.sm,
+    paddingVertical: Spacing.lg,
   },
   reasons: {
     gap: Spacing.md,
@@ -151,13 +114,12 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   chip: {
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    paddingHorizontal: Spacing.lg,
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
+    paddingHorizontal: 18,
+    borderRadius: Radius.full,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.6,
   },
 });

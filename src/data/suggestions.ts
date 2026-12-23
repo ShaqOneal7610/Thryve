@@ -19,7 +19,7 @@ export const suggestions: Record<SuggestionId, Suggestion> = {
   breathing: {
     id: 'breathing',
     question: 'Want to try 1 minute of breathing?',
-    detail: 'A short, slow breathing pattern in Meditate.',
+    detail: 'A short, slow breathing pattern.',
     action: 'Start breathing',
   },
   walk: {

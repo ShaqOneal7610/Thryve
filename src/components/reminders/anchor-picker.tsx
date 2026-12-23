@@ -2,10 +2,9 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Icon } from '@/components/ui/icon';
-import { GroupedList } from '@/components/ui/list-row';
+import { SmallFace } from '@/components/face/face';
 import { TimePickerSheet } from '@/components/ui/time-picker-sheet';
-import { Spacing } from '@/constants/theme';
+import { Layout, Spacing } from '@/constants/theme';
 import { anchors, type Reminder } from '@/data/reminders';
 import { useTheme } from '@/hooks/use-theme';
 import { formatClockTime } from '@/utils/date';
@@ -26,7 +25,6 @@ export function AnchorPicker({ value, onChange }: AnchorPickerProps) {
   const rows = [
     ...anchors.map((anchor) => ({
       key: anchor.id,
-      icon: anchor.icon,
       title: anchor.label.charAt(0).toUpperCase() + anchor.label.slice(1),
       detail: `Around ${formatClockTime(anchor.usualMinutes)}`,
       selected: value.anchor === anchor.id,
@@ -34,7 +32,6 @@ export function AnchorPicker({ value, onChange }: AnchorPickerProps) {
     })),
     {
       key: 'time',
-      icon: { ios: 'clock', android: 'schedule', web: 'schedule' } as const,
       title: 'Pick a time instead',
       detail: value.anchor === 'time' ? formatClockTime(value.minutes) : 'Any time you like',
       selected: value.anchor === 'time',
@@ -44,30 +41,31 @@ export function AnchorPicker({ value, onChange }: AnchorPickerProps) {
 
   return (
     <View style={styles.wrap}>
-      <ThemedText type="headline">Remind me after I…</ThemedText>
+      <ThemedText type="label" themeColor="textSecondary">
+        Remind me after I…
+      </ThemedText>
       <View accessibilityRole="radiogroup">
-        <GroupedList>
           {rows.map((row) => (
             <Pressable
               key={row.key}
               accessibilityRole="radio"
-              accessibilityState={{ selected: row.selected }}
+              aria-checked={row.selected}
               accessibilityLabel={`${row.title}. ${row.detail}`}
               onPress={row.onPress}
-              style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.surfaceMuted }]}>
-              <Icon name={row.icon} size={22} color="textSecondary" />
+              style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
               <View style={styles.text}>
-                <ThemedText type="callout">{row.title}</ThemedText>
-                <ThemedText type="footnote" themeColor="textTertiary">
+                <ThemedText type="row">{row.title}</ThemedText>
+                <ThemedText type="subhead" themeColor="textSecondary">
                   {row.detail}
                 </ThemedText>
               </View>
               {row.selected ? (
-                <Icon name={{ ios: 'checkmark', android: 'check', web: 'check' }} size={20} />
-              ) : null}
+                <SmallFace size={32} />
+              ) : (
+                <View style={[styles.open, { borderColor: theme.controlBorder }]} />
+              )}
             </Pressable>
           ))}
-        </GroupedList>
       </View>
 
       <TimePickerSheet
@@ -84,18 +82,26 @@ export function AnchorPicker({ value, onChange }: AnchorPickerProps) {
 
 const styles = StyleSheet.create({
   wrap: {
-    gap: Spacing.md,
+    gap: Spacing.xs,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    minHeight: 64,
+    gap: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    minHeight: Layout.rowHeight,
   },
   text: {
     flex: 1,
-    gap: Spacing.xxs,
+    gap: 3,
+  },
+  open: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 2,
+  },
+  pressed: {
+    opacity: 0.6,
   },
 });

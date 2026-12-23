@@ -1,94 +1,111 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { FaceFeatures } from '@/components/face/face';
+import { SUN } from '@/components/face/geometry';
 import { ThemedText } from '@/components/themed-text';
-import { Icon } from '@/components/ui/icon';
-import { GroupedList } from '@/components/ui/list-row';
 import { Radius, Spacing, ThemeOptions, Themes, type ThemeName } from '@/constants/theme';
 import { usePreferences } from '@/context/preferences';
+import { useTheme } from '@/hooks/use-theme';
+import { softTap } from '@/utils/haptics';
 
-/** Grouped list of the three themes, each with a small preview of its colours. */
+const FACE = 48;
+
+/** The three looks side by side, each shown by its own face. */
 export function ThemePicker() {
-  const { themeName, setThemeName, colors } = usePreferences();
+  const theme = useTheme();
+  const { themeName, setThemeName } = usePreferences();
 
   return (
-    <View accessibilityRole="radiogroup">
-      <GroupedList>
-        {ThemeOptions.map((option) => {
-          const selected = option.name === themeName;
-          return (
-            <Pressable
-              key={option.name}
-              accessibilityRole="radio"
-              accessibilityState={{ selected }}
-              accessibilityLabel={`${option.label}. ${option.description}`}
-              onPress={() => setThemeName(option.name)}
-              style={({ pressed }) => [
-                styles.row,
-                pressed && { backgroundColor: colors.surfaceMuted },
-              ]}>
-              <ThemeSwatch name={option.name} />
-              <View style={styles.text}>
-                <ThemedText type="callout">{option.label}</ThemedText>
-                <ThemedText type="footnote" themeColor="textTertiary">
-                  {option.description}
-                </ThemedText>
-              </View>
-              {selected ? (
-                <Icon name={{ ios: 'checkmark', android: 'check', web: 'check' }} size={20} />
-              ) : null}
-            </Pressable>
-          );
-        })}
-      </GroupedList>
+    <View accessibilityRole="radiogroup" accessibilityLabel="Theme" style={styles.options}>
+      {ThemeOptions.map((option) => {
+        const selected = option.name === themeName;
+        return (
+          <Pressable
+            key={option.name}
+            accessibilityRole="radio"
+            aria-checked={selected}
+            accessibilityLabel={`${option.label}. ${option.description}`}
+            onPress={() => {
+              if (!selected) softTap();
+              setThemeName(option.name);
+            }}
+            style={({ pressed }) => [styles.option, pressed && styles.pressed]}>
+            <View style={[styles.ring, { borderColor: selected ? theme.accent : 'transparent' }]}>
+              <ThemeSwatch name={option.name} smile={selected ? 1 : 0.3} />
+            </View>
+            <ThemedText
+              type="label"
+              themeColor={selected ? 'text' : 'textSecondary'}
+              style={styles.label}>
+              {option.label}
+            </ThemedText>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
 
-/** A tiny "window" onto a theme: its background, a card, and its accent. */
-export function ThemeSwatch({ name }: { name: ThemeName }) {
+/** A small window onto a theme: its background with its own face. */
+export function ThemeSwatch({ name, smile = 0.3 }: { name: ThemeName; smile?: number }) {
+  const theme = useTheme();
   const palette = Themes[name];
+  const sky = palette.scene !== 'ink';
 
   return (
     <View
       style={[
         styles.swatch,
-        { backgroundColor: palette.background, borderColor: palette.separator },
+        {
+          backgroundColor: sky ? palette.skyTop : palette.background,
+          borderColor: theme.separator,
+        },
       ]}>
-      <View style={[styles.swatchCard, { backgroundColor: palette.surface }]} />
-      <View style={[styles.swatchDot, { backgroundColor: palette.accent }]} />
+      <View style={[styles.face, { backgroundColor: palette.bigFace }]}>
+        <FaceFeatures
+          geometry={SUN}
+          scale={FACE / SUN.box}
+          color={sky ? palette.onSky : palette.faceFeature}
+          smile={smile}
+        />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
+  options: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    minHeight: 64,
+    gap: Spacing.sm,
+    // The selection ring hangs outside the text margin so the tiles line up with it.
+    marginHorizontal: -5,
+    paddingTop: Spacing.sm,
   },
-  text: {
+  option: {
     flex: 1,
-    gap: Spacing.xxs,
+    gap: Spacing.sm,
+  },
+  ring: {
+    borderWidth: 2,
+    borderRadius: Radius.lg + 5,
+    padding: 3,
   },
   swatch: {
-    width: 40,
-    height: 40,
-    borderRadius: Radius.sm + 2,
+    height: 92,
+    borderRadius: Radius.lg,
     borderWidth: 1,
-    padding: 5,
-    justifyContent: 'space-between',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  swatchCard: {
-    height: 12,
-    borderRadius: 3,
+  face: {
+    width: FACE,
+    height: FACE,
+    borderRadius: FACE / 2,
   },
-  swatchDot: {
-    width: 10,
-    height: 10,
-    borderRadius: Radius.full,
-    alignSelf: 'flex-end',
+  label: {
+    textAlign: 'center',
+  },
+  pressed: {
+    opacity: 0.6,
   },
 });

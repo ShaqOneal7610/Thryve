@@ -1,92 +1,127 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { CheckInList } from '@/components/check-in/check-in-list';
-import { HabitList } from '@/components/home/habit-list';
+import { DayChoices } from '@/components/habit/day-choices';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
-import { Layout, Spacing } from '@/constants/theme';
+import { BackGlyph, ForwardGlyph } from '@/components/ui/glyphs';
+import { IconButton } from '@/components/ui/icon-button';
+import { PlainRow } from '@/components/ui/plain-row';
+import { SheetContent } from '@/components/ui/sheet-content';
+import { Tick } from '@/components/ui/tick';
+import { Spacing } from '@/constants/theme';
 import { useHabits } from '@/context/habits';
+import { activitySource, describeActivity } from '@/data/activity';
 import { useTheme } from '@/hooks/use-theme';
-import { formatLongDate, fromDayKey, startOfDay, toDayKey } from '@/utils/date';
+import { formatLongDate, fromDayKey, shiftDay, toDayKey, type DayKey } from '@/utils/date';
 import { softTap, tinyTap } from '@/utils/haptics';
 
-/** Sheet for viewing or editing one day's habits. Opened by tapping a day in the grid. */
+const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+/** A real calendar day, not just the right shape ("2026-02-31" isn't one). */
+const isDay = (value: string | undefined): value is DayKey =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value ?? '') && toDayKey(fromDayKey(value as string)) === value;
+
+/**
+ * One day, for one habit (`?habit=`) or for all of them. Opened from the days on the habit
+ * page. The arrows step a day at a time, up to today.
+ */
 export default function DaySheet() {
   const theme = useTheme();
-  const { date } = useLocalSearchParams<{ date: string }>();
-  const { habits, completedOn, tinyOn, autoDoneOn, toggleHabit, markTiny, isGoEasy } = useHabits();
+  const { date, habit: habitId } = useLocalSearchParams<{ date: string; habit?: string }>();
+  const { library, ledger } = useHabits();
+  const { today } = ledger;
+  // "Close", since "Done" is one of the choices above it.
+  const done = <Button label="Close" onPress={close} />;
 
-  const day = fromDayKey(date);
-  const isToday = date === toDayKey(new Date());
-  const isFuture = day > startOfDay(new Date());
-  const done = completedOn(date);
+  if (!isDay(date) || date > today) {
+    return (
+      <SheetContent
+        title={isDay(date) ? formatLongDate(fromDayKey(date)) : 'This day can’t be opened'}
+        subtitle={isDay(date) ? 'This day is still ahead.' : 'Your days are all on the habit page.'}
+        footer={done}
+      />
+    );
+  }
 
-  const summary = isFuture
-    ? "This day hasn't happened yet."
-    : done.length === 0
-      ? isToday
-        ? 'Nothing ticked off yet.'
-        : 'Tick anything you did. Hold for the tiny version.'
-      : `${done.length} ${done.length === 1 ? 'habit' : 'habits'} logged.`;
+  const habit = library.find((item) => item.id === habitId);
+  const isToday = date === today;
+  // Always two lines, so nothing moves while stepping through days.
+  const [weekday, rest] = formatLongDate(fromDayKey(date)).split(', ');
+  const go = (days: number) => router.setParams({ date: shiftDay(date, days) });
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.background }}
-      contentContainerStyle={styles.content}
-      nestedScrollEnabled>
-      <View style={styles.header}>
-        <ThemedText type="title" accessibilityRole="header">
-          {isToday ? 'Today' : formatLongDate(day)}
-        </ThemedText>
-        <ThemedText type="subhead" themeColor="textSecondary">
-          {summary}
-        </ThemedText>
-      </View>
+    <SheetContent
+      title={`${isToday ? 'Today' : weekday},\n${rest}`}
+      subtitle={habit?.title}
+      footer={
+        <View style={styles.footer}>
+          <IconButton label="Previous day" soft onPress={() => go(-1)}>
+            <BackGlyph color={theme.text} size={20} />
+          </IconButton>
+          <View style={styles.done}>{done}</View>
+          <IconButton label="Next day" soft disabled={isToday} onPress={() => go(1)}>
+            <ForwardGlyph color={theme.text} size={20} />
+          </IconButton>
+        </View>
+      }>
+      {habit ? <DayChoices day={date} habit={habit} /> : <DayHabits day={date} />}
+    </SheetContent>
+  );
+}
 
-      {isFuture ? null : (
-        <>
-          <HabitList
-            habits={habits}
-            completed={done}
-            tiny={tinyOn(date)}
-            autoDone={autoDoneOn(date)}
-            goEasy={isGoEasy(date)}
-            onToggle={(habitId) => {
-              if (toggleHabit(date, habitId).logged) softTap();
-            }}
-            onTiny={(habitId) => {
-              if (markTiny(date, habitId).logged) tinyTap();
-            }}
+/** Every habit that day, each with its tick. Archived ones only show if they were ticked. */
+function DayHabits({ day }: { day: DayKey }) {
+  const { library, isActive, completedOn, tinyOn, autoDoneOn, toggleHabit, markTiny } = useHabits();
+  const done = completedOn(day);
+  const tiny = tinyOn(day);
+  const auto = autoDoneOn(day);
+  const habits = library.filter((habit) => isActive(habit.id) || done.includes(habit.id));
+
+  if (habits.length === 0) {
+    return <ThemedText themeColor="textSecondary">No habits yet. Add one from Home.</ThemedText>;
+  }
+  return (
+    <View>
+      {habits.map((habit) => {
+        const state = tiny.includes(habit.id) ? 'tiny' : done.includes(habit.id) ? 'done' : 'open';
+        const activity = state === 'tiny' ? undefined : auto[habit.id];
+        return (
+          <PlainRow
+            key={habit.id}
+            title={habit.title}
+            detail={
+              activity ? `${describeActivity(activity)}. ${activitySource(activity)}` : habit.cue
+            }
+            trailing={
+              <Tick
+                title={habit.title}
+                state={state}
+                auto={!!activity}
+                onPress={() => {
+                  const { kind } = toggleHabit(day, habit.id);
+                  if (kind === 'tiny') tinyTap();
+                  else if (kind) softTap();
+                }}
+                onTiny={() => {
+                  if (markTiny(day, habit.id).logged) tinyTap();
+                }}
+              />
+            }
           />
-          <View style={styles.group}>
-            <ThemedText type="headline">Check-ins</ThemedText>
-            <CheckInList day={date} addLabel="Add a check-in" />
-          </View>
-        </>
-      )}
-
-      <View style={styles.done}>
-        <Button label="Done" variant="plain" onPress={() => router.back()} />
-      </View>
-    </ScrollView>
+        );
+      })}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    paddingHorizontal: Layout.screenPadding,
-    paddingTop: Spacing.xxl,
-    paddingBottom: Spacing.xxxl,
-    gap: Spacing.xl,
-  },
-  header: {
-    gap: Spacing.xs,
-  },
-  group: {
-    gap: Spacing.md,
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.lg,
   },
   done: {
-    alignItems: 'center',
+    flex: 1,
   },
 });

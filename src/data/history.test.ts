@@ -42,10 +42,13 @@ const at = (day: string) => fromDayKey(day).getTime() + 12 * 3_600_000;
 const restart = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 
 describe('the start', () => {
-  test('fresh install: the day of the install', async () => {
+  test('fresh install: nothing yet, then the day of the first habit', async () => {
     (globalThis as { __DEV__?: boolean }).__DEV__ = false;
     const { buildEmpty } = await import('@/data/seed');
-    const { snapshot } = buildEmpty(fromDayKey(TODAY));
+    const { snapshot: empty } = buildEmpty();
+    assert.equal(firstDayOf(empty), undefined);
+    assert.deepEqual(spansFor(empty, TODAY), {});
+    const snapshot = { ...empty, activeIds: ['breathing'], startedOn: { breathing: TODAY } };
     assert.equal(firstDayOf(snapshot), TODAY);
     assert.equal(joinedOnOf(snapshot), TODAY);
     const spans = spansFor(snapshot, TODAY);
