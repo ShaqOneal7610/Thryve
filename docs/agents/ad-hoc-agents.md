@@ -35,7 +35,7 @@ Split by ownership so no two agents read the same file:
 | Logic and data | `src/data/`, `src/types/`, `src/utils/`, `src/lib/` |
 | State | `src/context/` |
 | Home | `src/app/(tabs)/index.tsx`, `src/components/home/`, `src/components/habits/` |
-| Grid and detail | `src/components/grid/`, `src/components/home/habit-calendar.tsx`, `src/app/habit/`, `src/app/day/` |
+| Grid and detail | `src/components/habit/`, `src/app/habit/`, `src/app/day/` |
 | Sheets and flows | `src/app/add-habit.tsx`, `src/components/add-habit/`, `src/app/check-in.tsx`, `src/components/check-in/`, `src/app/quiz.tsx`, `src/app/onboarding.tsx` |
 | Settings and reminders | `src/app/(tabs)/settings.tsx`, `src/app/your-rules.tsx`, `src/app/hibernation.tsx`, `src/components/settings/`, `src/components/reminders/` |
 
