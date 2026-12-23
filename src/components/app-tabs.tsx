@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HomeGlyph, PlusGlyph, SettingsGlyph } from '@/components/ui/glyphs';
-import { Layout, Spacing } from '@/constants/theme';
+import { Layout, Spacing, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -43,7 +43,7 @@ export default function AppTabs() {
               { backgroundColor: theme.accent },
               pressed && styles.pressed,
             ]}>
-            <PlusGlyph color={theme.onAccent} size={24} />
+            <PlusGlyph color="onAccent" />
           </Pressable>
         </View>
       </TabList>
@@ -55,11 +55,10 @@ type TabButtonProps = Omit<TabTriggerSlotProps, 'ref' | 'children'> &
   Pick<ComponentProps<typeof Pressable>, 'ref'> & {
     label: string;
     first?: boolean;
-    glyph: (props: { color: string; selected: boolean }) => React.ReactNode;
+    glyph: (props: { color: ThemeColor }) => React.ReactNode;
   };
 
 function TabButton({ label, glyph: Glyph, first, isFocused, ...props }: TabButtonProps) {
-  const theme = useTheme();
   return (
     <Pressable
       {...props}
@@ -67,7 +66,7 @@ function TabButton({ label, glyph: Glyph, first, isFocused, ...props }: TabButto
       accessibilityLabel={label}
       accessibilityState={{ selected: isFocused }}
       style={({ pressed }) => [styles.tab, first && styles.first, pressed && styles.pressed]}>
-      <Glyph color={isFocused ? theme.text : theme.tabIdle} selected={!!isFocused} />
+      <Glyph color={isFocused ? 'text' : 'tabIdle'} />
     </Pressable>
   );
 }

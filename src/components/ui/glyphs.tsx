@@ -1,149 +1,45 @@
-import { StyleSheet, View } from 'react-native';
+import semiBold from 'expo-symbols/androidWeights/semiBold';
+
+import { Icon, type IconName } from '@/components/ui/icon';
+import type { ThemeColor } from '@/constants/theme';
 
 /**
- * The few icons in the design pictures, drawn from the same measurements: strokes are
- * straight, round-ended bars. Everything else in the app uses `<Icon>`.
+ * The few icons in the design pictures, by what they do. They are `<Icon>`s at the pictures'
+ * weight: SF Symbols on iPhone, Material Symbols on Android and web.
  */
 
-type Line = readonly [x1: number, y1: number, x2: number, y2: number];
+type GlyphProps = { color: ThemeColor; size?: number };
 
-/** Straight strokes in a square box, scaled to `size`. */
-function Strokes({
-  lines,
-  box,
-  size,
-  width,
-  color,
-}: {
-  lines: readonly Line[];
-  box: number;
-  size: number;
-  width: number;
-  color: string;
-}) {
-  const k = size / box;
-  const height = width * k;
-  return (
-    <View style={{ width: size, height: size }}>
-      {lines.map(([x1, y1, x2, y2], index) => {
-        const length = Math.hypot(x2 - x1, y2 - y1) * k + height;
-        return (
-          <View
-            key={index}
-            style={[
-              styles.stroke,
-              {
-                width: length,
-                height,
-                borderRadius: height / 2,
-                backgroundColor: color,
-                transform: [
-                  { translateX: ((x1 + x2) / 2) * k - length / 2 },
-                  { translateY: ((y1 + y2) / 2) * k - height / 2 },
-                  { rotate: `${Math.atan2(y2 - y1, x2 - x1)}rad` },
-                ],
-              },
-            ]}
-          />
-        );
-      })}
-    </View>
-  );
-}
+const WEIGHT = { ios: 'semibold', android: semiBold } as const;
 
-type GlyphProps = { color: string; size?: number };
+/**
+ * An SF Symbol fills its box and a Material one has air around it, so on iPhone the box is
+ * smaller to draw the same size.
+ */
+const glyph = (name: IconName, size: number, iosFill = 0.72) =>
+  function Glyph({ color, size: own = size }: GlyphProps) {
+    const box = process.env.EXPO_OS === 'ios' ? own * iosFill : own;
+    return <Icon name={name} color={color} size={box} weight={WEIGHT} />;
+  };
 
-const PLUS: Line[] = [[12, 4, 12, 20], [4, 12, 20, 12]];
-export const PlusGlyph = ({ color, size = 24 }: GlyphProps) => (
-  <Strokes lines={PLUS} box={24} size={size} width={2.5} color={color} />
+export const PlusGlyph = glyph({ ios: 'plus', android: 'add', web: 'add' }, 28);
+/** Days a week, more and fewer. */
+export const MoreGlyph = glyph({ ios: 'plus', android: 'add', web: 'add' }, 24);
+export const LessGlyph = glyph({ ios: 'minus', android: 'remove', web: 'remove' }, 24);
+export const CloseGlyph = glyph({ ios: 'xmark', android: 'close', web: 'close' }, 24);
+export const BackGlyph = glyph(
+  { ios: 'chevron.left', android: 'chevron_left', web: 'chevron_left' },
+  32,
+  0.58
 );
-
-/** Days a week, more. */
-const MORE: Line[] = [[10, 3, 10, 17], [3, 10, 17, 10]];
-export const MoreGlyph = ({ color, size = 20 }: GlyphProps) => (
-  <Strokes lines={MORE} box={20} size={size} width={2.5} color={color} />
+export const ForwardGlyph = glyph(
+  { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
+  32,
+  0.58
 );
-
-/** Days a week, fewer. */
-const LESS: Line[] = [[3, 10, 17, 10]];
-export const LessGlyph = ({ color, size = 20 }: GlyphProps) => (
-  <Strokes lines={LESS} box={20} size={size} width={2.5} color={color} />
+export const HomeGlyph = glyph({ ios: 'house.fill', android: 'home', web: 'home' }, 26, 0.9);
+export const SettingsGlyph = glyph(
+  { ios: 'slider.horizontal.3', android: 'tune', web: 'tune' },
+  26,
+  0.9
 );
-
-const CLOSE: Line[] = [[3, 3, 17, 17], [17, 3, 3, 17]];
-export const CloseGlyph = ({ color, size = 20 }: GlyphProps) => (
-  <Strokes lines={CLOSE} box={20} size={size} width={2.5} color={color} />
-);
-
-const BACK: Line[] = [[15, 4, 7, 12], [7, 12, 15, 20]];
-export const BackGlyph = ({ color, size = 24 }: GlyphProps) => (
-  <Strokes lines={BACK} box={24} size={size} width={2.5} color={color} />
-);
-
-const FORWARD: Line[] = [[9, 4, 17, 12], [17, 12, 9, 20]];
-export const ForwardGlyph = ({ color, size = 24 }: GlyphProps) => (
-  <Strokes lines={FORWARD} box={24} size={size} width={2.5} color={color} />
-);
-
-/** The little house: a solid roof and body. */
-export function HomeGlyph({ color }: { color: string; selected: boolean }) {
-  return (
-    <View style={styles.box}>
-      <View style={[styles.roof, { borderBottomColor: color }]} />
-      <Strokes lines={ROOF} box={26} size={26} width={2} color={color} />
-      <View style={[styles.house, { backgroundColor: color }]} />
-    </View>
-  );
-}
-const ROOF: Line[] = [[4, 11.5, 13, 4], [13, 4, 22, 11.5]];
-
-/** Two sliders. */
-export function SettingsGlyph({ color }: { color: string; selected: boolean }) {
-  return (
-    <View style={styles.box}>
-      <Strokes lines={SLIDERS} box={26} size={26} width={2} color={color} />
-      <View style={[styles.knob, { left: 13, top: 4, borderColor: color }]} />
-      <View style={[styles.knob, { left: 5, top: 14, borderColor: color }]} />
-    </View>
-  );
-}
-const SLIDERS: Line[] = [[3, 8, 14, 8], [20, 8, 23, 8], [3, 18, 6, 18], [12, 18, 23, 18]];
-
-const styles = StyleSheet.create({
-  stroke: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-  },
-  box: {
-    width: 26,
-    height: 26,
-  },
-  roof: {
-    position: 'absolute',
-    left: 4,
-    top: 4,
-    width: 0,
-    height: 0,
-    borderLeftWidth: 9,
-    borderRightWidth: 9,
-    borderBottomWidth: 7.6,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-  },
-  house: {
-    position: 'absolute',
-    left: 3,
-    top: 10.6,
-    width: 20,
-    height: 12.4,
-    borderRadius: 1,
-  },
-  knob: {
-    position: 'absolute',
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    borderWidth: 2,
-  },
-});

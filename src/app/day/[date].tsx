@@ -14,7 +14,6 @@ import { Spacing } from '@/constants/theme';
 import { useHabits } from '@/context/habits';
 import { activitySource, describeActivity } from '@/data/activity';
 import { habitWeekRow } from '@/data/gentle';
-import { useTheme } from '@/hooks/use-theme';
 import { formatLongDate, fromDayKey, shiftDay, startOfWeek, toDayKey, type DayKey } from '@/utils/date';
 import { closeScreen as close } from '@/utils/close-screen';
 import { softTap, tinyTap } from '@/utils/haptics';
@@ -28,7 +27,6 @@ const isDay = (value: string | undefined): value is DayKey =>
  * page. The arrows step a day at a time, from a month before the first day up to today.
  */
 export default function DaySheet() {
-  const theme = useTheme();
   const { date, habit: habitId } = useLocalSearchParams<{ date: string; habit?: string }>();
   const { library, ledger, startedOn } = useHabits();
   const { today } = ledger;
@@ -74,11 +72,11 @@ export default function DaySheet() {
       footer={
         <View style={styles.footer}>
           <IconButton label="Previous day" soft disabled={date <= oldest} onPress={() => go(-1)}>
-            <BackGlyph color={theme.text} size={20} />
+            <BackGlyph color="text" size={28} />
           </IconButton>
           <View style={styles.done}>{done}</View>
           <IconButton label="Next day" soft disabled={isToday} onPress={() => go(1)}>
-            <ForwardGlyph color={theme.text} size={20} />
+            <ForwardGlyph color="text" size={28} />
           </IconButton>
         </View>
       }>

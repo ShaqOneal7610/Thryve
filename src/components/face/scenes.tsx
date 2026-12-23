@@ -1,12 +1,11 @@
 import { memo, useEffect } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, {
-  Easing,
   interpolate,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withTiming,
+  withSpring,
 } from 'react-native-reanimated';
 
 import { useTheme } from '@/hooks/use-theme';
@@ -108,6 +107,8 @@ const DottedArc = memo(function DottedArc({ scale, color }: { scale: number; col
 });
 
 /** Where the sun sits for each quarter of the day's habits. */
+/** A spring, so ticking again part way up carries on without a stop. */
+const CLIMBING = { duration: 800, dampingRatio: 0.85 };
 const CLIMB = [0, 0.25, 0.5, 0.75, 1];
 const CLIMB_X = [14, 42, 76, 102, 120];
 const CLIMB_Y = [262, 216, 178, 160, 146];
@@ -122,7 +123,7 @@ export function SkyHeader({ width, smile, mood, label }: SceneProps) {
 
   useEffect(() => {
     climb.set(
-      reduceMotion ? smile : withTiming(smile, { duration: 900, easing: Easing.bezier(0.3, 1.2, 0.4, 1) })
+      reduceMotion ? smile : withSpring(smile, CLIMBING)
     );
   }, [climb, smile, reduceMotion]);
 

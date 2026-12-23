@@ -76,7 +76,7 @@ function HabitView({ habit, from }: { habit: Habit; from: number }) {
   const top = (
     <>
       <IconButton label="Back" onPress={goBack} style={styles.back}>
-        <BackGlyph color={sky ? theme.onSky : theme.text} />
+        <BackGlyph color={sky ? 'onSky' : 'text'} />
       </IconButton>
       <Animated.View style={arrive}>
         <Headline count={count} past={pastAction(habit, original)} sky={sky} width={width} />
@@ -299,7 +299,7 @@ function NotHere() {
         },
       ]}>
       <IconButton label="Back" onPress={goBack} style={styles.back}>
-        <BackGlyph color={theme.text} />
+        <BackGlyph color="text" />
       </IconButton>
       <View style={styles.notHereWords}>
         <ThemedText type="largeTitle" accessibilityRole="header">

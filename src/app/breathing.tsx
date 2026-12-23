@@ -28,7 +28,7 @@ export default function BreathingScreen() {
           label="Close"
           onPress={closeScreen}
           style={styles.close}>
-          <CloseGlyph color={theme.text} />
+          <CloseGlyph color="text" />
         </IconButton>
         <ThemedText type="largeTitle" accessibilityRole="header">
           Breathe

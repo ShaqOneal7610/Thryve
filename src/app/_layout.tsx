@@ -2,9 +2,11 @@ import { Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
+import { LogBox } from 'react-native';
 
 import { ReminderSync } from '@/components/reminders/reminder-sync';
 import { SplashOverlay } from '@/components/splash-overlay';
+import { ThemeFade } from '@/components/theme-fade';
 import { LoadProblem } from '@/components/ui/load-problem';
 import { getNavigationTheme, Radius } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/context/auth';
@@ -14,6 +16,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { loadSaved, startFresh, StorageKeys, useFailedKeys } from '@/lib/local-store';
 
 SplashScreen.preventAutoHideAsync();
+// Expected on first launch: until there's a first habit, there is no Home to go back to.
+LogBox.ignoreLogs(['Expo Router skipped the anchor']);
 
 /** A sheet opened straight from a link still has Home under it, so closing it is instant. */
 export const unstable_settings = { anchor: '(tabs)' };
@@ -139,6 +143,7 @@ function ThemedRoot({ reloadAccount }: { reloadAccount: () => void }) {
           canStartFresh={failed.every((key) => failedKeys.get(key) === 'unreadable')}
         />
       ) : null}
+      {ready ? <ThemeFade /> : null}
       <SplashOverlay />
     </ThemeProvider>
   );

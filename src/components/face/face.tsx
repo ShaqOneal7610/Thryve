@@ -4,6 +4,8 @@ import Animated, {
   cancelAnimation,
   Easing,
   FadeIn,
+  FadeOut,
+  LayoutAnimationConfig,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -88,48 +90,64 @@ export function FaceFeatures({
     borderRadius: eyes.rx * scale,
     backgroundColor: color,
   });
-  const entering = reduceMotion ? undefined : FadeIn.duration(300);
-
-  if (mood === 'asleep') {
-    return (
-      <Animated.View key="asleep" entering={entering} style={StyleSheet.absoluteFill}>
-        {[sleep.left, sleep.right, sleep.mouth].map((quad, index) => (
-          <Curve key={index} quad={quad} stroke={sleep.stroke} color={color} scale={scale} pieces={8} />
-        ))}
-      </Animated.View>
-    );
-  }
+  // One set of eyes fades out as the next fades in, both ways.
+  const swap = {
+    entering: reduceMotion ? undefined : FadeIn.duration(220),
+    exiting: reduceMotion ? undefined : FadeOut.duration(180),
+    style: StyleSheet.absoluteFill,
+  };
 
   return (
-    <View style={StyleSheet.absoluteFill}>
-      {mood === 'celebrating' ? (
-        <Animated.View key="joy" entering={entering} style={StyleSheet.absoluteFill}>
-          {[eyes.left, eyes.right].map((x) => (
-            <Curve
-              key={x}
-              quad={joyEye(x, geometry)}
+    <LayoutAnimationConfig skipEntering skipExiting>
+      <View style={StyleSheet.absoluteFill}>
+        {mood === 'asleep' ? (
+          <Animated.View key="asleep" {...swap}>
+            {[sleep.left, sleep.right, sleep.mouth].map((quad, index) => (
+              <Curve
+                key={index}
+                quad={quad}
+                stroke={sleep.stroke}
+                color={color}
+                scale={scale}
+                pieces={8}
+              />
+            ))}
+          </Animated.View>
+        ) : null}
+        {mood === 'celebrating' ? (
+          <Animated.View key="joy" {...swap}>
+            {[eyes.left, eyes.right].map((x) => (
+              <Curve
+                key={x}
+                quad={joyEye(x, geometry)}
+                stroke={geometry.stroke}
+                color={color}
+                scale={scale}
+                pieces={8}
+              />
+            ))}
+          </Animated.View>
+        ) : null}
+        {mood === 'awake' ? (
+          <Animated.View key="eyes" {...swap}>
+            <Animated.View style={[eye(eyes.left), OVAL, lidStyle]} />
+            <Animated.View style={[eye(eyes.right), OVAL, lidStyle]} />
+          </Animated.View>
+        ) : null}
+        {mood !== 'asleep' ? (
+          <Animated.View key="mouth" {...swap}>
+            <BendingCurve
+              from={geometry.calm}
+              to={geometry.wide}
+              amount={amount}
               stroke={geometry.stroke}
               color={color}
               scale={scale}
-              pieces={8}
             />
-          ))}
-        </Animated.View>
-      ) : (
-        <Animated.View key="eyes" style={StyleSheet.absoluteFill}>
-          <Animated.View style={[eye(eyes.left), OVAL, lidStyle]} />
-          <Animated.View style={[eye(eyes.right), OVAL, lidStyle]} />
-        </Animated.View>
-      )}
-      <BendingCurve
-        from={geometry.calm}
-        to={geometry.wide}
-        amount={amount}
-        stroke={geometry.stroke}
-        color={color}
-        scale={scale}
-      />
-    </View>
+          </Animated.View>
+        ) : null}
+      </View>
+    </LayoutAnimationConfig>
   );
 }
 

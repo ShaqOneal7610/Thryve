@@ -1,12 +1,11 @@
 import { memo, useEffect, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
-  Easing,
   interpolate,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withTiming,
+  withSpring,
 } from 'react-native-reanimated';
 
 import { Hill } from '@/components/face/curve';
@@ -36,6 +35,8 @@ const STARS = [
  * Where the sun sits for each quarter of the day's habits. The picture starts at 262, but
  * there the hill hides the smile, or cuts it so that it looks like a frown.
  */
+/** A spring, so ticking again part way up carries on without a stop. */
+const CLIMBING = { duration: 800, dampingRatio: 0.85 };
 const CLIMB = [0, 0.25, 0.5, 0.75, 1];
 const CLIMB_X = [14, 42, 76, 102, 120];
 const CLIMB_Y = [226, 216, 178, 160, 146];
@@ -96,7 +97,7 @@ export function SkyHomeHeader({
     climb.set(
       reduceMotion
         ? height
-        : withTiming(height, { duration: 900, easing: Easing.bezier(0.3, 1.2, 0.4, 1) })
+        : withSpring(height, CLIMBING)
     );
   }, [climb, height, reduceMotion]);
 

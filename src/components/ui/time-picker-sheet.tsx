@@ -64,7 +64,7 @@ export function TimePickerSheet({
         </ThemedText>
         <View style={styles.stepper}>
           <IconButton soft label="Earlier" onPress={() => step(-STEP)}>
-            <LessGlyph color={theme.text} />
+            <LessGlyph color="text" />
           </IconButton>
           <ThemedText
             type="largeTitle"
@@ -74,7 +74,7 @@ export function TimePickerSheet({
             {formatClockTime(draft)}
           </ThemedText>
           <IconButton soft label="Later" onPress={() => step(STEP)}>
-            <MoreGlyph color={theme.text} />
+            <MoreGlyph color="text" />
           </IconButton>
         </View>
         <Button

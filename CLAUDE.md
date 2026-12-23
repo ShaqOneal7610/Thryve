@@ -23,9 +23,9 @@ wins on anything visual. In short:
   separated by space. No cards around rows, no shadows, no divider lines, no all caps.
 - System font only (SF on iOS, Roboto on Android), through `Typography`: day count 60 bold,
   Add habit sentence 38 bold, Home title 34 bold, habit name 20 semibold, cue and labels 15.
-- Icons: the drawn ones in `src/components/ui/glyphs.tsx` match the pictures; use `<Icon>`
-  (outline SF Symbols / Material Symbols) for anything else. Never emoji.
-- Everything is drawn in code with plain views and Reanimated. No SVG package, no stock art.
+- Icons: always `<Icon>` (SF Symbols on iPhone, Material Symbols on Android). The ones in the
+  pictures are named in `src/components/ui/glyphs.tsx`. Never emoji.
+- The face and its scenes are drawn in code with plain views and Reanimated. No SVG package, no stock art.
 
 Hard rules:
 

@@ -5,7 +5,6 @@ import { ThemedText } from '@/components/themed-text';
 import { ForwardGlyph } from '@/components/ui/glyphs';
 import { Toggle } from '@/components/ui/toggle';
 import { Layout, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 
 type PlainRowProps = {
   title: string;
@@ -21,7 +20,6 @@ type PlainRowProps = {
 
 /** One row on the plain background: a name, a small line, and space. No icon, card or line. */
 export function PlainRow({ title, detail, onPress, hint, trailing, wraps }: PlainRowProps) {
-  const theme = useTheme();
   const content = (
     <>
       <View style={[styles.text, wraps && styles.wideText]}>
@@ -32,7 +30,7 @@ export function PlainRow({ title, detail, onPress, hint, trailing, wraps }: Plai
           </ThemedText>
         ) : null}
       </View>
-      {trailing ?? (onPress ? <ForwardGlyph color={theme.textSecondary} size={18} /> : null)}
+      {trailing ?? (onPress ? <ForwardGlyph color="textSecondary" size={24} /> : null)}
     </>
   );
   if (!onPress) return <View style={[styles.row, wraps && styles.wrap]}>{content}</View>;

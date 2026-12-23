@@ -37,11 +37,12 @@ export function PeriodSwipe({ period, first, last, onChange, children }: PeriodS
 
   useEffect(() => {
     if (shown.current === period) return;
-    const from = period < shown.current ? -28 : 28;
+    const from = period < shown.current ? -20 : 20;
     shown.current = period;
     if (reduceMotion) return;
     shift.set(from);
-    opacity.set(0);
+    // Not from nothing: tapping quickly through the months would flash.
+    opacity.set(0.3);
     shift.set(withTiming(0, { duration: 260, easing: Easing.out(Easing.cubic) }));
     opacity.set(withTiming(1, { duration: 220 }));
   }, [period, reduceMotion, shift, opacity]);
@@ -62,7 +63,7 @@ export function PeriodSwipe({ period, first, last, onChange, children }: PeriodS
       'worklet';
       const far = Math.abs(event.translationX) > FAR || Math.abs(event.velocityX) > FAST;
       if (far && !event.canceled) scheduleOnRN(step, event.translationX > 0 ? -1 : 1);
-      if (!reduceMotion) shift.set(withSpring(0, SETTLE));
+      if (!reduceMotion) shift.set(withSpring(0, { ...SETTLE, velocity: event.velocityX * FOLLOW }));
     },
   });
 

@@ -4,7 +4,6 @@ import { ThemedText } from '@/components/themed-text';
 import { BackGlyph, ForwardGlyph } from '@/components/ui/glyphs';
 import { IconButton } from '@/components/ui/icon-button';
 import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 
 type PeriodTitleProps = {
   title: string;
@@ -23,7 +22,6 @@ type PeriodTitleProps = {
  * there is somewhere to go. Screen readers can also swipe up and down on the name.
  */
 export function PeriodTitle({ title, summary, period, first, last, onChange, nameOf }: PeriodTitleProps) {
-  const theme = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const stacked = width < 360 || fontScale > 1.3;
   const earlier = period > first;
@@ -59,7 +57,7 @@ export function PeriodTitle({ title, summary, period, first, last, onChange, nam
             label={`Earlier, ${nameOf(period - 1)}`}
             onPress={() => onChange(period - 1)}
             style={styles.arrow}>
-            <BackGlyph color={theme.textQuiet} size={16} />
+            <BackGlyph color="textQuiet" size={22} />
           </IconButton>
         ) : adjustable ? (
           <View style={styles.arrow} />
@@ -69,7 +67,7 @@ export function PeriodTitle({ title, summary, period, first, last, onChange, nam
             label={`Later, ${nameOf(period + 1)}`}
             onPress={() => onChange(period + 1)}
             style={styles.arrow}>
-            <ForwardGlyph color={theme.textQuiet} size={16} />
+            <ForwardGlyph color="textQuiet" size={22} />
           </IconButton>
         ) : null}
       </View>

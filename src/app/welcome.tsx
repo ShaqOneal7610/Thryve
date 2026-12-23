@@ -9,11 +9,12 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import Animated, { FadeIn, FadeInDown, useReducedMotion, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SmallFace } from '@/components/face/face';
 import { InkHeader, SKY_HEADER, SkyHeader } from '@/components/face/scenes';
+import { growIn } from '@/components/habit/month-faces';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Layout, Spacing } from '@/constants/theme';
@@ -82,7 +83,7 @@ export default function WelcomeScreen() {
   );
 
   const rise = (order: number) =>
-    reduceMotion ? undefined : FadeInDown.duration(420).delay(120 + order * 130);
+    reduceMotion ? undefined : FadeInDown.duration(360).delay(80 + order * 110);
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
@@ -101,7 +102,7 @@ export default function WelcomeScreen() {
           />
         </View>
         <View key={index} style={[styles.content, short && styles.contentShort]}>
-          <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(350)}>
+          <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(220)}>
             <ThemedText
               type="sentence"
               accessibilityRole="header"
@@ -142,7 +143,7 @@ export default function WelcomeScreen() {
               {WEEK.map((day, order) => (
                 <Animated.View
                   key={order}
-                  entering={reduceMotion ? undefined : ZoomIn.duration(320).delay(250 + order * 90)}>
+                  style={!reduceMotion && growIn(200 + order * 70)}>
                   {day === 'done' ? (
                     <SmallFace size={40} />
                   ) : (

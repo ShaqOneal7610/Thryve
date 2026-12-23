@@ -1,16 +1,21 @@
-import { useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet } from 'react-native';
 import Animated, {
+  Easing,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 
 import { SmallFace } from '@/components/face/face';
 import { useTheme } from '@/hooks/use-theme';
 
+const FACE = 44;
 const POP = { duration: 350, dampingRatio: 0.62 };
+const SHRINK = { duration: 220, dampingRatio: 1 };
+const PRESS = { duration: 100, easing: Easing.out(Easing.cubic) };
 
 type TickProps = {
   /** The habit's name, read by screen readers. */
@@ -31,18 +36,27 @@ export function Tick({ title, state, auto, onPress, onTiny }: TickProps) {
   const theme = useTheme();
   const reduceMotion = useReducedMotion();
   const on = state !== 'open';
-  const scale = useSharedValue(1);
-  const was = useRef(on);
+  // The face shrinks away the way it popped in, so it stays drawn for a moment after an undo.
+  const [tiny, setTiny] = useState(state === 'tiny');
+  if (on && tiny !== (state === 'tiny')) setTiny(state === 'tiny');
 
+  const shown = useSharedValue(on ? 1 : 0);
+  const pressed = useSharedValue(0);
+
+  // Springs start from wherever the face is now, so quick taps never make it jump.
   useEffect(() => {
-    if (was.current === on) return;
-    was.current = on;
-    if (!on || reduceMotion) return;
-    scale.set(0.5);
-    scale.set(withSpring(1, POP));
-  }, [on, reduceMotion, scale]);
+    const to = on ? 1 : 0;
+    if (reduceMotion) shown.set(withTiming(to, { duration: 120 }));
+    else shown.set(withSpring(to, on ? POP : SHRINK));
+  }, [on, reduceMotion, shown]);
 
-  const pop = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  const squeeze = useAnimatedStyle(() => ({ transform: [{ scale: 1 - pressed.get() * 0.08 }] }));
+  const face = useAnimatedStyle(() => ({
+    opacity: Math.min(1, Math.max(0, shown.get() * 2)),
+    transform: [{ scale: reduceMotion ? 1 : 0.6 + 0.4 * shown.get() }],
+  }));
+  const ring = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, 2 - shown.get() * 2)) }));
+  const press = (to: number) => pressed.set(reduceMotion ? 0 : withTiming(to, PRESS));
 
   return (
     <Pressable
@@ -57,17 +71,18 @@ export function Tick({ title, state, auto, onPress, onTiny }: TickProps) {
       onAccessibilityAction={(event) => {
         if (event.nativeEvent.actionName === 'tiny') onTiny();
       }}
+      onPressIn={() => press(1)}
+      onPressOut={() => press(0)}
       onPress={onPress}
       onLongPress={onTiny}
       delayLongPress={350}
-      style={({ pressed }) => [styles.target, pressed && styles.pressed]}>
-      {on ? (
-        <Animated.View style={[styles.drawing, pop]}>
-          <SmallFace size={44} tiny={state === 'tiny'} />
+      style={({ pressed }) => [styles.target, pressed && reduceMotion && styles.pressed]}>
+      <Animated.View style={[styles.drawing, squeeze]}>
+        <Animated.View style={[styles.empty, { borderColor: theme.controlBorder }, ring]} />
+        <Animated.View style={[styles.face, face]}>
+          <SmallFace size={FACE} tiny={tiny} />
         </Animated.View>
-      ) : (
-        <View style={[styles.drawing, styles.empty, { borderColor: theme.controlBorder }]} />
-      )}
+      </Animated.View>
     </Pressable>
   );
 }
@@ -84,7 +99,12 @@ const styles = StyleSheet.create({
   // A hold swaps the drawing under the finger. The press belongs to the target around it,
   // so letting go always reaches it.
   drawing: {
+    width: FACE,
+    height: FACE,
     pointerEvents: 'none',
+  },
+  face: {
+    position: 'absolute',
   },
   // The picture draws radius 20.8 with a 2 px line, so the outline is 43.6 across.
   empty: {

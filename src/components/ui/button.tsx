@@ -53,6 +53,8 @@ export function Button({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      // With reduced motion a press dims instead of shrinking.
+      style={({ pressed }) => pressed && reduceMotion && styles.pressed}
       onPressIn={() => {
         if (!reduceMotion) scale.set(withSpring(0.97, PRESS_SPRING));
       }}
@@ -103,6 +105,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  pressed: {
+    opacity: 0.7,
   },
   disabled: {
     opacity: 0.4,

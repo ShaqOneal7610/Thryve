@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { EdgeFade } from '@/components/ui/edge-fade';
 import { Layout, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -42,6 +43,7 @@ export function Screen({ title, subtitle, children }: ScreenProps) {
         </View>
         {children}
       </ScrollView>
+      <EdgeFade from="bottom" height={20} style={styles.fade} />
     </SafeAreaView>
   );
 }
@@ -49,6 +51,9 @@ export function Screen({ title, subtitle, children }: ScreenProps) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
+  },
+  fade: {
+    bottom: 0,
   },
   scroll: {
     flex: 1,

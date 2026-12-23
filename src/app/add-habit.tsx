@@ -279,7 +279,7 @@ function HabitForm({ habit }: { habit?: Habit }) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
         <IconButton label="Close" onPress={leave} style={styles.close}>
-          <CloseGlyph color={theme.text} />
+          <CloseGlyph color="text" />
         </IconButton>
         <View
           accessible
@@ -382,14 +382,14 @@ function HabitForm({ habit }: { habit?: Habit }) {
             soft
             disabled={target <= 1}
             onPress={() => changeTarget(target - 1)}>
-            <LessGlyph color={theme.text} />
+            <LessGlyph color="text" />
           </IconButton>
           <IconButton
             label="More days"
             soft
             disabled={target >= 7}
             onPress={() => changeTarget(target + 1)}>
-            <MoreGlyph color={theme.text} />
+            <MoreGlyph color="text" />
           </IconButton>
         </View>
 

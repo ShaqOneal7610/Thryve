@@ -36,7 +36,7 @@ export function SheetContent({ title, subtitle, onClose, footer, children }: She
       <View style={styles.header}>
         {onClose ? (
           <IconButton label="Close" onPress={onClose} style={styles.close}>
-            <CloseGlyph color={theme.text} />
+            <CloseGlyph color="text" />
           </IconButton>
         ) : null}
         <ThemedText type="largeTitle" accessibilityRole="header" maxFontSizeMultiplier={1.4}>
