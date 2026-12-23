@@ -7,6 +7,7 @@ import {
   useWindowDimensions,
   View,
   type LayoutChangeEvent,
+  type TextInputSelectionChangeEvent,
 } from 'react-native';
 import Animated, {
   FadeInDown,
@@ -126,12 +127,20 @@ export function SentenceInput({
     );
   };
 
+  // Where the real, hidden cursor is, when someone moves it (space bar, arrow keys).
+  const [offset, setOffset] = useState<number | null>(null);
+  // Phones report the new place after each letter; browsers don't.
+  const follow = (next: string, old: string) => {
+    if (process.env.EXPO_OS !== 'web') return;
+    setOffset((at) => (at === null ? null : Math.max(0, at + next.length - old.length)));
+  };
+
   // Where typing carries on: after the words, or in front of the example when there are none.
   const typed = focused === 'action' ? action : cue.moment;
   const before =
     `${cue.lead} ` +
     (focused === 'action' ? `${cue.moment || PLACEHOLDER.cue}, I\u00A0will ` : '') +
-    (typed.trim() ? typed : '');
+    (typed.trim() ? typed.slice(0, offset ?? undefined) : '');
 
   const appear = reduceMotion
     ? undefined
@@ -144,6 +153,8 @@ export function SentenceInput({
     underlineColorAndroid: 'transparent',
     allowFontScaling: false,
     style: styles.input,
+    onSelectionChange: (event: TextInputSelectionChangeEvent) =>
+      setOffset(event.nativeEvent.selection.end),
   } as const;
 
   return (
@@ -154,8 +165,12 @@ export function SentenceInput({
           {...input}
           ref={cueRef}
           value={cue.moment}
-          onChangeText={onChangeCue}
+          onChangeText={(text) => {
+            follow(text, cue.moment);
+            onChangeCue(text);
+          }}
           onFocus={() => {
+            setOffset(null);
             caretToEnd(cueRef.current, cue.moment.length);
             onFocus('cue');
           }}
@@ -170,8 +185,12 @@ export function SentenceInput({
           {...input}
           ref={actionRef}
           value={action}
-          onChangeText={onChangeAction}
+          onChangeText={(text) => {
+            follow(text, action);
+            onChangeAction(text);
+          }}
           onFocus={() => {
+            setOffset(null);
             caretToEnd(actionRef.current, action.length);
             onFocus('action');
           }}
@@ -250,7 +269,7 @@ function Caret({ before, maxScale }: { before: string; maxScale: number }) {
   );
 }
 
-/** The caret itself is hidden, so typing always carries on from the end. */
+/** Typing starts from the end. */
 function caretToEnd(input: Input | null, end: number) {
   if (process.env.EXPO_OS === 'web') {
     (input as unknown as HTMLInputElement | null)?.setSelectionRange(end, end);

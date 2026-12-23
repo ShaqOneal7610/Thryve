@@ -13,7 +13,7 @@ import type { DayKey } from '@/utils/date';
 const CELL = 19;
 const GAP = 4;
 /** Up to this many weeks, a short line fills the space beside the squares. */
-const NEW_WEEKS = 4;
+const NEW_WEEKS = 2;
 /** A whole column fades and settles, rather than shrinking towards its middle. */
 const SETTLE = { opacity: 0, transform: [{ translateY: 8 }] };
 

@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { AccessibilityInfo, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
@@ -40,6 +40,7 @@ export default function ArchivedHabitsSheet() {
                   onPress={() => {
                     softTap();
                     setHabitActive(habit.id, true);
+                    AccessibilityInfo.announceForAccessibility(`${habit.title} is back on Home`);
                   }}
                 />
               }
