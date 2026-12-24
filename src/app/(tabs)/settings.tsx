@@ -1,33 +1,41 @@
-import { StyleSheet } from 'react-native';
+import { router } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
 
-import { BearColorPicker } from '@/components/settings/bear-color-picker';
+import { AccountSetting } from '@/components/settings/account-setting';
+import { HabitSettings } from '@/components/settings/habit-settings';
+import { ReminderSetting } from '@/components/settings/reminder-setting';
+import { SettingsGroup } from '@/components/settings/settings-group';
 import { ThemePicker } from '@/components/settings/theme-picker';
-import { ThemedText } from '@/components/themed-text';
+import { PlainRow } from '@/components/ui/plain-row';
 import { Screen } from '@/components/ui/screen';
-import { Section } from '@/components/ui/section';
 import { Spacing } from '@/constants/theme';
 
 export default function SettingsScreen() {
   return (
-    <Screen title="Settings" subtitle="Make Thryve feel like yours.">
-      <Section title="Theme" first>
-        <ThemePicker />
-      </Section>
-
-      <Section title="Bear colour">
-        <BearColorPicker />
-      </Section>
-
-      <ThemedText type="footnote" themeColor="textTertiary" style={styles.note}>
-        Choices aren’t saved yet, so they reset when you close the app.
-      </ThemedText>
+    <Screen title="Settings">
+      <View style={styles.groups}>
+        <SettingsGroup title="Look">
+          <ThemePicker />
+        </SettingsGroup>
+        <HabitSettings />
+        <SettingsGroup title="Reminder">
+          <ReminderSetting />
+        </SettingsGroup>
+        <AccountSetting />
+        <SettingsGroup title="More">
+          <PlainRow
+            title="Your rules"
+            detail="Quiet hours, vibration, your data"
+            onPress={() => router.push('/your-rules')}
+          />
+        </SettingsGroup>
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  note: {
-    marginTop: Spacing.xl,
-    textAlign: 'center',
+  groups: {
+    gap: Spacing.xxxl,
   },
 });

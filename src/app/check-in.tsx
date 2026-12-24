@@ -2,34 +2,108 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { GoEasyCard, SuggestionCard, SupportCard } from '@/components/check-in/follow-up-card';
 import { MoodFace } from '@/components/check-in/mood-face';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Layout, Radius, Spacing } from '@/constants/theme';
 import { useHabits } from '@/context/habits';
-import { feelingWords, moods } from '@/data/check-ins';
+import { feelingWords, moods, newCheckIn } from '@/data/check-ins';
+import { isRoughMood, needsSupportCard } from '@/data/gentle';
+import { pickSuggestion, type Suggestion } from '@/data/suggestions';
+import { usePreferences } from '@/context/preferences';
 import { useTheme } from '@/hooks/use-theme';
 import type { Mood } from '@/types/habits';
 import { formatLongDate, fromDayKey, toDayKey } from '@/utils/date';
+import { softTap } from '@/utils/haptics';
+
+/** What the sheet shows after saving: one follow-up at most. */
+type FollowUp =
+  | { kind: 'suggestion'; suggestion: Suggestion }
+  | { kind: 'goEasy' }
+  | { kind: 'support' };
 
 /**
  * Check-in sheet: pick one of five faces, optionally add a few words, save.
- * People can check in as many times a day as they like.
+ * People can check in as many times a day as they like. After saving, the sheet offers at
+ * most one follow-up: the support card (only after a hard stretch: 10 of the last 14
+ * check-in days low), else "Go easy today?" after a low check-in, else one small action.
+ * Mood stays on the phone.
  */
 export default function CheckInSheet() {
   const theme = useTheme();
   const params = useLocalSearchParams<{ date?: string }>();
   const day = params.date ?? toDayKey(new Date());
   const isToday = day === toDayKey(new Date());
-  const { checkInsOn, addCheckIn } = useHabits();
+  const { checkIns, checkInsOn, addCheckIn, habits, isGoEasy, setGoEasy } = useHabits();
+  const { supportDismissedOn, setSupportDismissedOn, dismissCard } = usePreferences();
   const [mood, setMood] = useState<Mood | null>(null);
   const [words, setWords] = useState<string[]>([]);
+  const [followUp, setFollowUp] = useState<FollowUp | null>(null);
 
   const earlier = checkInsOn(day).length;
   const toggleWord = (word: string) =>
     setWords((current) =>
       current.includes(word) ? current.filter((item) => item !== word) : [...current, word]
     );
+
+  const save = () => {
+    if (!mood) return;
+    const entry = newCheckIn({ day, mood, words });
+    addCheckIn({ day, mood, words });
+    const today = toDayKey(new Date());
+    if (needsSupportCard([...checkIns, entry], today, supportDismissedOn)) {
+      setFollowUp({ kind: 'support' });
+    } else if (!isToday) {
+      // Suggestions are about right now, so past-day check-ins just close.
+      router.back();
+    } else if (isRoughMood(mood) && !isGoEasy(day)) {
+      setFollowUp({ kind: 'goEasy' });
+    } else {
+      setFollowUp({ kind: 'suggestion', suggestion: pickSuggestion(mood) });
+    }
+  };
+
+  if (followUp) {
+    return (
+      <ScrollView
+        style={{ backgroundColor: theme.background }}
+        contentContainerStyle={styles.content}>
+        {followUp.kind === 'support' ? (
+          <SupportCard
+            onNotNow={() => {
+              setSupportDismissedOn(toDayKey(new Date()));
+              router.back();
+            }}
+          />
+        ) : followUp.kind === 'goEasy' ? (
+          <GoEasyCard
+            habits={habits}
+            onAccept={() => {
+              softTap();
+              setGoEasy(day, true);
+              router.back();
+            }}
+            onSkip={() => {
+              dismissCard('goEasy', day);
+              router.back();
+            }}
+          />
+        ) : (
+          <SuggestionCard
+            suggestion={followUp.suggestion}
+            onSkip={() => router.back()}
+            onAccept={() => {
+              router.back();
+              if (followUp.suggestion.id === 'breathing') {
+                router.navigate('/breathing');
+              }
+            }}
+          />
+        )}
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView
@@ -57,7 +131,10 @@ export default function CheckInSheet() {
               accessibilityRole="radio"
               accessibilityLabel={option.label}
               accessibilityState={{ selected }}
-              onPress={() => setMood(option.id)}
+              onPress={() => {
+                softTap();
+                setMood(option.id);
+              }}
               style={({ pressed }) => [styles.face, pressed && styles.pressed]}>
               <MoodFace
                 mood={option.id}
@@ -109,11 +186,7 @@ export default function CheckInSheet() {
       <Button
         label="Save check-in"
         disabled={!mood}
-        onPress={() => {
-          if (!mood) return;
-          addCheckIn({ day, mood, words });
-          router.back();
-        }}
+        onPress={save}
       />
     </ScrollView>
   );

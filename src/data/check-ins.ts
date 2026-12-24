@@ -1,9 +1,9 @@
 /**
- * Placeholder check-in options and history.
+ * Check-in options. Mood stays on the phone: never in a notification, widget or share image.
  */
 
 import type { CheckIn, Mood } from '@/types/habits';
-import { addDays, startOfDay, toDayKey } from '@/utils/date';
+import { toDayKey, type DayKey } from '@/utils/date';
 
 export const moods: { id: Mood; label: string }[] = [
   { id: 'great', label: 'Great' },
@@ -28,12 +28,26 @@ export const feelingWords = [
   'Overwhelmed',
 ];
 
-export function buildPlaceholderCheckIns(today = new Date()): CheckIn[] {
-  const day = startOfDay(today);
-  return [
-    { id: 'c1', day: toDayKey(addDays(day, -2)), minutes: 21 * 60 + 5, mood: 'okay', words: ['Tired'] },
-    { id: 'c2', day: toDayKey(addDays(day, -1)), minutes: 8 * 60 + 20, mood: 'good', words: ['Rested'] },
-    { id: 'c3', day: toDayKey(addDays(day, -1)), minutes: 18 * 60 + 45, mood: 'mixed', words: ['Grateful', 'Stressed'] },
-    { id: 'c4', day: toDayKey(day), minutes: 8 * 60 + 40, mood: 'good', words: ['Calm'] },
-  ];
+/** The last minute of a day, so an entry added later sorts after that day's others. */
+const END_OF_DAY = 24 * 60 - 1;
+
+/** A new check-in. One added for another day gets no time: nobody knows when it was. */
+export function newCheckIn(
+  { day, mood, words }: { day: DayKey; mood: Mood; words: string[] },
+  now = new Date()
+): CheckIn {
+  const base = { id: `c${now.getTime()}`, day, mood, words };
+  return day === toDayKey(now)
+    ? { ...base, minutes: now.getHours() * 60 + now.getMinutes() }
+    : { ...base, minutes: END_OF_DAY, timeUnknown: true };
+}
+
+/**
+ * Whether `minutes` is a real time. Older versions gave past days the time of typing; their
+ * id holds the moment they were made, so one made on another day is known to be wrong.
+ */
+export function hasKnownTime(entry: CheckIn): boolean {
+  if (entry.timeUnknown) return false;
+  const madeAt = /^c(\d{13})$/.exec(entry.id)?.[1];
+  return !madeAt || toDayKey(new Date(Number(madeAt))) === entry.day;
 }

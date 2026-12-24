@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sky home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#111}a:hover{color:#555}
+.eyes{transform-box:fill-box;transform-origin:center;animation:blink 6s infinite}
+.pop{animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+.sun{transition:transform .9s cubic-bezier(.3,1.2,.4,1)}
+@keyframes blink{0%,95%,100%{transform:scaleY(1)}97.5%{transform:scaleY(.1)}}
+@keyframes pop{from{transform:scale(.5)}}
+@media (prefers-reduced-motion: reduce){.eyes,.pop{animation:none}.sun{transition:none}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: #ffffff; font-family: -apple-system, Inter, 'Segoe UI', sans-serif; display: flex; flex-direction: column">
+<div style="position: relative; height: 382px; flex: none; overflow: hidden; background: linear-gradient(#6FBDF3, #D9EFFC)">
+<svg aria-hidden="true" width="390" height="382" viewBox="0 0 390 382" style="position: absolute; inset: 0"><path d="M-40 420C40 170 350 170 430 420" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="1 9" stroke-linecap="round"></path></svg>
+<div class="sun" style="position: absolute; left: 0; top: 0; transform: {{ pos }}"><svg aria-hidden="true" width="150" height="150" viewBox="0 0 150 150" style="display: block"><circle cx="75" cy="75" r="75" fill="#FFF3B8"></circle><g class="eyes" fill="#0C2B4B"><ellipse cx="54" cy="{{ ey }}" rx="6.500" ry="9.500"></ellipse><ellipse cx="96" cy="{{ ey }}" rx="6.500" ry="9.500"></ellipse></g><path d="{{ mouth }}" fill="none" stroke="#0C2B4B" stroke-width="7" stroke-linecap="round"></path></svg></div>
+<svg aria-hidden="true" width="390" height="70" viewBox="0 0 390 70" style="position: absolute; left: 0; bottom: -1px"><path d="M0 34C80 0 150 12 220 30s120 14 170-6v46H0z" fill="#fff"></path></svg>
+<div style="position: relative; padding: 36px 24px 0"><h1 style="margin: 0; font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -0.035em; color: #0C2B4B">Good morning</h1><p style="margin: 6px 0 0; font-size: 17px; color: #0C2B4B">{{ line }}</p></div></div>
+<div style="padding: 4px 24px 0; display: flex; flex-direction: column; gap: 10px"><sc-for list="{{ groups }}" as="g" hint-placeholder-count="2"><section style="display: flex; flex-direction: column">
+<h2 style="margin: 0 0 4px; font-size: 15px; font-weight: 500; color: #56697D">{{ g.name }}</h2>
+<sc-for list="{{ g.items }}" as="h" hint-placeholder-count="2"><div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 66px">
+<div><h3 style="margin: 0; font-size: 20px; line-height: 1.25; font-weight: 600; letter-spacing: -0.015em; color: #0C2B4B">{{ h.name }}</h3><p style="margin: 2px 0 0; font-size: 15px; color: #56697D">{{ h.cue }}</p></div>
+<button type="button" onClick="{{ h.tick }}" aria-pressed="{{ h.done }}" aria-label="{{ h.name }}" style="flex: none; width: 48px; height: 48px; padding: 2px; border: 0; background: transparent; cursor: pointer"><sc-if value="{{ h.done }}" hint-placeholder-val="{{ true }}"><svg class="pop" aria-hidden="true" width="44" height="44" viewBox="0 0 44 44" style="display: block"><circle cx="22" cy="22" r="22" fill="#FFE27A"></circle><ellipse cx="15.5" cy="18" rx="2.2" ry="3" fill="#0C2B4B"></ellipse><ellipse cx="28.5" cy="18" rx="2.2" ry="3" fill="#0C2B4B"></ellipse><path d="M13 26q9 9 18 0" fill="none" stroke="#0C2B4B" stroke-width="2.800" stroke-linecap="round"></path></svg></sc-if><sc-if value="{{ h.open }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="44" height="44" viewBox="0 0 44 44" style="display: block"><circle cx="22" cy="22" r="20.800" fill="none" stroke="#7C90A3" stroke-width="2"></circle></svg></sc-if></button>
+</div></sc-for></section></sc-for></div>
+<div style="margin-top: auto; padding: 0 24px 24px; display: flex; align-items: center; justify-content: space-between; background: #fff">
+<div style="display: flex; gap: 8px; margin-left: -12px"><button type="button" aria-label="Home" style="width: 48px; height: 48px; border: 0; background: transparent; padding: 11px"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26"><path d="M4 11.500 13 4l9 7.500V22H4z" fill="#0C2B4B" stroke="#0C2B4B" stroke-width="2" stroke-linejoin="round"></path></svg></button>
+<button type="button" aria-label="Settings" style="width: 48px; height: 48px; border: 0; background: transparent; padding: 11px"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#6B7F93" stroke-width="2" stroke-linecap="round"><path d="M3 8h11M20 8h3M3 18h3M12 18h11"></path><circle cx="17" cy="8" r="3"></circle><circle cx="9" cy="18" r="3"></circle></svg></button></div>
+<button type="button" aria-label="Add habit" style="width: 56px; height: 56px; border: 0; border-radius: 28px; background: #0C2B4B; padding: 16px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" stroke="#fff" stroke-width="2.500" stroke-linecap="round"><path d="M12 4v16M4 12h16"></path></svg></button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { done: [true, true, false, false], m: 0.5 }; }
+componentWillUnmount() { cancelAnimationFrame(this.raf); }
+tick(i) {
+const done = this.state.done.map((d, k) => k === i ? !d : d);
+this.setState({ done });
+const to = done.filter(Boolean).length / 4, from = this.state.m, t0 = performance.now();
+cancelAnimationFrame(this.raf);
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) { this.setState({ m: to }); return; }
+const step = (t) => {
+const p = Math.min(1, (t - t0) / 450), e = 1 - Math.pow(1 - p, 3);
+this.setState({ m: from + (to - from) * e });
+if (p < 1) this.raf = requestAnimationFrame(step);
+};
+this.raf = requestAnimationFrame(step);
+}
+renderVals() {
+const H = [['Stretch for 5 minutes', 'After I brush my teeth'], ['Drink water', 'When I sit down in class'], ['Walk outside', 'After my last class'], ['Read two pages', 'After I plug in my phone']];
+const it = H.map((h, i) => ({ name: h[0], cue: h[1], done: this.state.done[i], open: !this.state.done[i], tick: () => this.tick(i) }));
+const n = this.state.done.filter(Boolean).length, m = this.state.m;
+const line = ['Four small things today', 'One down', 'Two down, two to go', 'One left', 'That\u2019s everything'][n];
+return { line, groups: [{ name: 'Morning', items: it.slice(0, 2) }, { name: 'Later', items: it.slice(2) }], ey: 62, mouth: 'M' + (62 - 10 * m) + ' ' + (92 - 3 * m) + 'Q75 ' + (94 + 26 * m) + ' ' + (88 + 10 * m) + ' ' + (92 - 3 * m), pos: ['translate(14px, 262px)', 'translate(42px, 216px)', 'translate(76px, 178px)', 'translate(102px, 160px)', 'translate(120px, 146px)'][n] };
+}
+}
+</script>
+</body>
+</html>
